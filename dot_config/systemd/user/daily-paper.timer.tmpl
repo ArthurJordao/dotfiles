@@ -1,0 +1,10 @@
+[Unit]
+Description=Print the daily paper every morning
+
+[Timer]
+OnCalendar=*-*-* {{ .daily_paper.time }}:00 {{ .timezone }}
+# A paper printed at noon after an outage is worse than none.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

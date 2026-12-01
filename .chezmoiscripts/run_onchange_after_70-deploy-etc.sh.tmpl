@@ -11,7 +11,7 @@
 {{- if hasKey $byHost .hostname -}}
 {{- $groups = append $groups (dict "name" .hostname "def" (index $byHost .hostname)) -}}
 {{- end -}}
-{{ if $groups -}}
+{{ if or $groups (has "daily-paper" $roles) -}}
 #!/bin/bash
 set -euo pipefail
 
@@ -135,6 +135,18 @@ if ! sudo pdbedit -L -u {{ (index .hosts .hostname).user }} >/dev/null 2>&1; the
 {{ (index $op "password").value }}
 {{ (index $op "password").value }}
 SMBPW_EOF
+fi
+
+{{ end -}}
+{{ if has "daily-paper" $roles -}}
+{{- $p := .daily_paper.printer -}}
+# --- daily-paper: the CUPS queue. State, not a file: cupsd rewrites printers.conf ---
+
+# Only when missing or re-pointed. `-m everywhere` asks the printer for its
+# capabilities, so a printer that is off fails here -- warn, don't abort.
+if [ "$(lpstat -v {{ $p.queue }} 2>/dev/null | sed -n 's/^device for [^:]*: //p')" != "{{ $p.uri }}" ]; then
+    sudo lpadmin -p {{ $p.queue }} -E -v {{ $p.uri }} -m everywhere ||
+        echo "  warning: no {{ $p.queue }} queue -- with the printer on, run: sudo lpadmin -p {{ $p.queue }} -E -v {{ $p.uri }} -m everywhere"
 fi
 
 {{ end -}}

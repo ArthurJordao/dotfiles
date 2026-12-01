@@ -60,10 +60,11 @@ JDKs, `packages.yaml` the package declarations, `binaries.yaml` the pinned upstr
 binaries, `secrets.yaml` the 1Password vault and item names, `cloudflare.yaml` the tunnel ID,
 `dns.yaml` the filter's lists and upstream, `dashboard.yaml` OliveTin's presentation and buttons,
 `etc.yaml` the `/etc` deploy table keyed by role and by host, `firewall.yaml` the ufw rulesets keyed
-by host, `gpg.yaml` the imported GPG keys, and `theme.yaml`/`palettes.yaml` the colour
+by host, `gpg.yaml` the imported GPG keys, `daily_paper.yaml` the morning paper's printer, feeds and
+priorities source, and `theme.yaml`/`palettes.yaml` the colour
 scheme. chezmoi merges every file in that directory into one template data namespace, so templates
 read `.hosts` / `.domain` / `.syncthing` / `.minecraft` / `.packages` / `.binaries` / `.secrets` /
-`.cloudflare` / `.dns` / `.dashboard` / `.etc` / `.firewall` / `.gpg` / `.theme` / `.palettes`
+`.cloudflare` / `.dns` / `.dashboard` / `.etc` / `.firewall` / `.gpg` / `.daily_paper` / `.theme` / `.palettes`
 directly.
 Gate on the axis
 that is the actual reason a file isn't universal:

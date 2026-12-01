@@ -1,0 +1,10 @@
+[Unit]
+Description=Build and print the daily paper
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/scripts/daily-paper
+# Feeds and HN time out at 15s each, fetched concurrently.
+TimeoutStartSec=300

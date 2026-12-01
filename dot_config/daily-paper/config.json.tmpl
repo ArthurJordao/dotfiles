@@ -1,0 +1,3 @@
+{{- /* The whole of .chezmoidata/daily_paper.yaml, plus the fleet timezone the
+       script dates the issue and headlines in. */ -}}
+{{ merge (dict "timezone" .timezone) .daily_paper | toPrettyJson }}

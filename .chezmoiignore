@@ -31,9 +31,16 @@ Pictures/**
 
 # Axis 2: role — gated by what the box is FOR.
 
-{{ if not (or (has "minecraft" $roles) (has "server" $roles) (has "agent" $roles)) }}
+{{ if not (or (has "minecraft" $roles) (has "server" $roles) (has "agent" $roles) (has "daily-paper" $roles)) }}
 .config/systemd
 .config/systemd/**
+{{ end }}
+{{ if not (has "daily-paper" $roles) }}
+.config/daily-paper
+.config/daily-paper/**
+.config/systemd/user/daily-paper.service
+.config/systemd/user/daily-paper.timer
+.local/scripts/daily-paper
 {{ end }}
 {{ if not (has "agent" $roles) }}
 .config/systemd/user/herdr.service

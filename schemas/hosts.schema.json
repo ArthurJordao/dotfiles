@@ -152,6 +152,10 @@
               {
                 "const": "samba",
                 "description": "Serves an SMB share of a `storage` mount point to the LAN and the tailnet."
+              },
+              {
+                "const": "daily-paper",
+                "description": "Prints the morning paper: a CUPS queue for the printer and daily-paper.timer."
               }
             ]
           }

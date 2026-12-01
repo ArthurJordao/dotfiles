@@ -253,3 +253,10 @@ packages:
       - smartmontools
       # pdf2epub turns pymupdf4llm's markdown into EPUB.
       - pandoc
+    daily-paper:
+      # The printer refuses application/pdf; cups pulls in the filters that
+      # rasterise it.
+      - cups
+      - python3
+      # typst ships as .tar.xz.
+      - xz-utils

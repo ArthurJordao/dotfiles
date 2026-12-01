@@ -2,7 +2,7 @@
 {{- $roles := $me.roles -}}
 {{- $quadlets := index $me "quadlets" | default list -}}
 {{- $binaries := includeTemplate "has-binaries" . -}}
-{{ if or (has "minecraft" $roles) (has "podman" $roles) (has "sunshine" $roles) (has "emulation" $roles) (has "server" $roles) (has "agent" $roles) $binaries -}}
+{{ if or (has "minecraft" $roles) (has "podman" $roles) (has "sunshine" $roles) (has "emulation" $roles) (has "server" $roles) (has "agent" $roles) (has "daily-paper" $roles) $binaries -}}
 #!/bin/bash
 set -euo pipefail
 
@@ -39,6 +39,9 @@ systemctl --user enable --now notes-backup.timer
 systemctl --user enable --now check-paper-remote.timer
 # The .path unit is what arms the converter; its .service is triggered, never enabled.
 systemctl --user enable --now pdf2epub.path
+{{ end -}}
+{{ if has "daily-paper" $roles -}}
+systemctl --user enable --now daily-paper.timer
 {{ end -}}
 {{ if $binaries -}}
 systemctl --user enable --now check-binaries.timer

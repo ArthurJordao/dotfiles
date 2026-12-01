@@ -22,9 +22,10 @@ bin_install() { # name repo version install tag asset restart
             ;;
         tarball)
             # Flat first, then one directory deep -- Rust releases ship
-            # <name>-<triple>/<name> rather than the bare binary.
-            if tar -xzf "$tmp/$asset" -C "$tmp" "$name" 2>/dev/null ||
-               tar -xzf "$tmp/$asset" -C "$tmp" --strip-components=1 --wildcards "*/$name" 2>/dev/null; then
+            # <name>-<triple>/<name> rather than the bare binary. No -z: tar
+            # detects gzip or xz itself.
+            if tar -xf "$tmp/$asset" -C "$tmp" "$name" 2>/dev/null ||
+               tar -xf "$tmp/$asset" -C "$tmp" --strip-components=1 --wildcards "*/$name" 2>/dev/null; then
                 sudo install -m755 "$tmp/$name" "/usr/bin/$name" || rc=1
             else
                 echo "  $name: $asset contains no file named $name" >&2

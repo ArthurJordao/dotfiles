@@ -70,3 +70,12 @@ binaries:
         tag: "{version}"
         asset: "uv-{machine}-unknown-linux-gnu.tar.gz"
         version_cmd: "uv --version"
+    daily-paper:
+      # Not packaged for Debian. The musl build is static.
+      - name: typst
+        repo: typst/typst
+        version: "0.15.1"
+        install: tarball
+        tag: "v{version}"
+        asset: "typst-{machine}-unknown-linux-musl.tar.xz"
+        version_cmd: "typst --version"

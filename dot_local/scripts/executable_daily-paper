@@ -1,0 +1,446 @@
+#!/usr/bin/env python3
+"""daily-paper -- news, Hacker News, priorities and a sudoku on one two-sided
+A4 sheet. Standard library only.
+
+    daily-paper                      # build today's issue and print it
+    daily-paper --dry-run            # build the PDF, don't print
+    daily-paper --date 2026-12-24 --dry-run
+
+Settings come from config.json (rendered from .chezmoidata/daily_paper.yaml);
+the typst layout is paper.typ beside it. A source that fails is named on the
+page and the paper prints anyway.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import email.utils
+import html
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
+
+CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "daily-paper"
+OUT_DIR = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "daily-paper"
+HN_API = "https://hacker-news.firebaseio.com/v0"
+TIMEOUT = 15.0
+UA = "daily-paper/1.0 (+https://github.com/ArthurJordao/dotfiles)"
+
+
+def fetch(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        return resp.read()
+
+
+def _domain(url: str | None) -> str:
+    if not url:
+        return "news.ycombinator.com"
+    host = urlparse(url).hostname or ""
+    return host.removeprefix("www.")
+
+
+# ---------------------------------------------------------------- Hacker News
+
+def fetch_hn(count: int) -> list[dict]:
+    ids = json.loads(fetch(f"{HN_API}/topstories.json"))[: count * 2]
+
+    def item(i):
+        try:
+            return json.loads(fetch(f"{HN_API}/item/{i}.json"))
+        except Exception:
+            return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        items = list(pool.map(item, ids))
+    stories = []
+    for it in items:
+        if not it or it.get("type") != "story" or it.get("dead") or it.get("deleted"):
+            continue
+        stories.append({
+            "title": it.get("title", "").strip(),
+            "domain": _domain(it.get("url")),
+            "points": it.get("score", 0),
+            "comments": it.get("descendants", 0),
+        })
+        if len(stories) == count:
+            break
+    return stories
+
+
+# ---------------------------------------------------------------------- Feeds
+
+ATOM = "{http://www.w3.org/2005/Atom}"
+
+
+def _text(markup: str | None) -> str:
+    """Feed descriptions are escaped HTML; reduce them to one line of text."""
+    if not markup:
+        return ""
+    text = re.sub(r"<[^>]+>", " ", html.unescape(markup))
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
+
+
+def _date(value: str | None) -> dt.datetime | None:
+    if not value:
+        return None
+    value = value.strip()
+    try:
+        d = email.utils.parsedate_to_datetime(value)   # RSS: RFC 822
+    except (TypeError, ValueError):
+        try:
+            d = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))  # Atom: RFC 3339
+        except ValueError:
+            return None
+    return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
+
+
+def parse_feed(data: bytes) -> list[dict]:
+    """RSS 2.0 or Atom -> [{title, summary, published}], newest first."""
+    root = ET.fromstring(data)
+    entries = []
+    for it in root.iter("item"):
+        entries.append((it.findtext("title"), it.findtext("description"),
+                        it.findtext("pubDate") or it.findtext("{http://purl.org/dc/elements/1.1/}date")))
+    for it in root.iter(f"{ATOM}entry"):
+        entries.append((it.findtext(f"{ATOM}title"),
+                        it.findtext(f"{ATOM}summary") or it.findtext(f"{ATOM}content"),
+                        it.findtext(f"{ATOM}published") or it.findtext(f"{ATOM}updated")))
+    items = []
+    for title, summary, published in entries:
+        title = _text(title)
+        if title:
+            items.append({"title": title, "summary": _text(summary), "published": _date(published)})
+    epoch = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+    items.sort(key=lambda i: i["published"] or epoch, reverse=True)
+    return items
+
+
+def recent(items: list[dict], now: dt.datetime, max_age_hours: int) -> list[dict]:
+    cutoff = now - dt.timedelta(hours=max_age_hours)
+    return [i for i in items if i["published"] is None or i["published"] >= cutoff]
+
+
+def pick_news(per_feed: list[list[dict]], headlines: int) -> tuple[dict | None, list[dict]]:
+    """The lead is the newest item of the first feed that has any; the
+    headlines after it go round-robin across feeds in config order."""
+    queues = [list(items) for items in per_feed]
+    lead = next((q.pop(0) for q in queues if q), None)
+    picked = []
+    while len(picked) < headlines and any(queues):
+        for q in queues:
+            if q and len(picked) < headlines:
+                picked.append(q.pop(0))
+    return lead, picked
+
+
+def _summary(text: str, limit: int = 260) -> str:
+    if len(text) <= limit:
+        return text
+    cut = text[:limit].rsplit(" ", 1)[0].rstrip(",;:.")
+    return cut + "…"
+
+
+def _stamp(published: dt.datetime | None, tz: ZoneInfo, today: dt.date) -> str:
+    if published is None:
+        return ""
+    local = published.astimezone(tz)
+    if local.date() == today:
+        return local.strftime("%H:%M")
+    return f"{local.day} {local.strftime('%b')} {local.strftime('%H:%M')}"
+
+
+def fetch_news(feeds: list[dict], now: dt.datetime, max_age_hours: int) -> tuple[list[list[dict]], list[str]]:
+    def one(feed):
+        try:
+            items = recent(parse_feed(fetch(feed["url"])), now, max_age_hours)
+            for i in items:
+                i["source"], i["lang"] = feed["name"], feed.get("lang", "en")
+            return items, None
+        except Exception:
+            return [], feed["name"]
+
+    with ThreadPoolExecutor(max_workers=max(1, len(feeds))) as pool:
+        results = list(pool.map(one, feeds))
+    return [r[0] for r in results], [r[1] for r in results if r[1]]
+
+
+# ----------------------------------------------------------------- Priorities
+
+TASK_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?:\[(?P<mark>[ xX])\]\s+)?(?P<text>.+?)\s*$")
+
+
+def _clean(text: str) -> str:
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)  # [label](link) -> label
+    text = re.sub(r"\[\[([^\]]+)\]\]", r"\1", text)       # [[wiki link]] -> wiki link
+    text = re.sub(r"(\*\*|__|`)", "", text)
+    return text.strip()
+
+
+def parse_priorities(markdown: str, skip_tags: set[str], limit: int) -> list[str]:
+    """Open checklist items win; plain bullets are used if there are none.
+    Checked items and items carrying a skipped #tag are left out."""
+    open_tasks, bullets = [], []
+    in_frontmatter = False
+    for i, line in enumerate(markdown.splitlines()):
+        if line.strip() == "---" and (i == 0 or in_frontmatter):
+            in_frontmatter = not in_frontmatter
+            continue
+        if in_frontmatter:
+            continue
+        m = TASK_RE.match(line)
+        if not m:
+            continue
+        text = m.group("text")
+        tags = {t.lower() for t in re.findall(r"#([\w-]+)", text)}
+        if tags & skip_tags:
+            continue
+        text = _clean(re.sub(r"\s#[\w-]+", "", text))
+        if not text:
+            continue
+        mark = m.group("mark")
+        if mark is None:
+            bullets.append(text)
+        elif mark == " ":
+            open_tasks.append(text)
+    return (open_tasks or bullets)[:limit]
+
+
+def load_priorities(cfg: dict) -> tuple[list[str], str | None]:
+    """Returns (items, problem). A problem is printed on the page, small."""
+    try:
+        if cfg.get("command"):
+            out = subprocess.run(cfg["command"], shell=True, check=True,
+                                 capture_output=True, text=True, timeout=30)
+            text = out.stdout
+        elif cfg.get("file"):
+            path = Path(cfg["file"]).expanduser()
+            if not path.exists():
+                return [], f"{path.name} not found"
+            text = path.read_text(encoding="utf-8")
+        else:
+            return [], None
+    except Exception as exc:  # a missing list shouldn't stop the paper
+        return [], f"couldn't read priorities ({exc.__class__.__name__})"
+    skip = {t.lower().lstrip("#") for t in cfg.get("skip_tags", [])}
+    return parse_priorities(text, skip, cfg.get("max", 6)), None
+
+
+# --------------------------------------------------------------------- Sudoku
+# Seeded by the date, so yesterday's answer is regenerated, never stored.
+
+def _candidates(grid, r, c):
+    used = set(grid[r]) | {grid[i][c] for i in range(9)}
+    br, bc = 3 * (r // 3), 3 * (c // 3)
+    used |= {grid[i][j] for i in range(br, br + 3) for j in range(bc, bc + 3)}
+    return [n for n in range(1, 10) if n not in used]
+
+
+def _best_empty(grid):
+    best = None
+    for r in range(9):
+        for c in range(9):
+            if grid[r][c] == 0:
+                cand = _candidates(grid, r, c)
+                if best is None or len(cand) < len(best[2]):
+                    best = (r, c, cand)
+                    if len(cand) <= 1:
+                        return best
+    return best
+
+
+def _fill(grid, rng):
+    spot = _best_empty(grid)
+    if spot is None:
+        return True
+    r, c, cand = spot
+    rng.shuffle(cand)
+    for n in cand:
+        grid[r][c] = n
+        if _fill(grid, rng):
+            return True
+    grid[r][c] = 0
+    return False
+
+
+def _count_solutions(grid, cap=2):
+    spot = _best_empty(grid)
+    if spot is None:
+        return 1
+    r, c, cand = spot
+    total = 0
+    for n in cand:
+        grid[r][c] = n
+        total += _count_solutions(grid, cap - total)
+        if total >= cap:
+            break
+    grid[r][c] = 0
+    return total
+
+
+DIFFICULTY = {"easy": 36, "medium": 30, "hard": 26}  # clues left on the board
+
+
+def sudoku_for(day: dt.date, difficulty: str) -> dict:
+    rng = random.Random(f"daily-paper-sudoku-{day.isoformat()}")
+    solution = [[0] * 9 for _ in range(9)]
+    _fill(solution, rng)
+    puzzle = [row[:] for row in solution]
+    cells = [(r, c) for r in range(9) for c in range(9)]
+    rng.shuffle(cells)
+    target = DIFFICULTY.get(difficulty, DIFFICULTY["medium"])
+    clues = 81
+    for r, c in cells:
+        if clues <= target:
+            break
+        keep = puzzle[r][c]
+        puzzle[r][c] = 0
+        if _count_solutions([row[:] for row in puzzle]) == 1:
+            clues -= 1
+        else:
+            puzzle[r][c] = keep
+    return {"puzzle": puzzle, "solution": solution, "clues": clues, "difficulty": difficulty}
+
+
+# ------------------------------------------------------------------ Rendering
+
+def _typst(*args: str) -> str:
+    exe = shutil.which("typst")
+    if not exe:
+        sys.exit("typst not found on PATH")
+    return subprocess.run([exe, *args], check=True, capture_output=True, text=True).stdout
+
+
+def trim(issue: dict) -> bool:
+    """Drop the least important line, so the front fits one page. False once
+    there is nothing left worth dropping."""
+    if len(issue["hn"]) > 3:
+        issue["hn"].pop()
+    elif len(issue["headlines"]) > 3:
+        issue["headlines"].pop()
+    elif issue["lead"] and issue["lead"].get("summary"):
+        issue["lead"]["summary"] = ""
+    elif issue["hn"]:
+        issue["hn"].pop()
+    elif issue["headlines"]:
+        issue["headlines"].pop()
+    else:
+        return False
+    return True
+
+
+def render(issue: dict, layout: Path, workdir: Path, pdf: Path) -> None:
+    # typst cannot read outside its root, so the layout goes next to the data.
+    workdir.mkdir(parents=True, exist_ok=True)
+    shutil.copy(layout, workdir / "paper.typ")
+    src, root = str(workdir / "paper.typ"), ["--root", str(workdir), "--ignore-system-fonts"]
+    while True:
+        (workdir / "issue.json").write_text(json.dumps(issue, ensure_ascii=False, indent=2), encoding="utf-8")
+        # One sheet, duplex: if the back is not page 2, every side after is misprinted.
+        back = int(_typst("eval", *root, "--in", src, "query(<back>).first().value"))
+        if back <= 2 or not trim(issue):
+            break
+    _typst("compile", *root, src, str(pdf))
+
+
+def print_pdf(pdf: Path, printer: dict) -> None:
+    cmd = ["lp", "-d", printer["queue"]]
+    for opt in printer.get("options", []):
+        cmd += ["-o", opt]
+    cmd += ["-t", f"Daily paper {pdf.stem}", str(pdf)]
+    subprocess.run(cmd, check=True)
+
+
+# ----------------------------------------------------------------------- Main
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--config", default=str(CONFIG_DIR / "config.json"))
+    p.add_argument("--date", help="issue date, YYYY-MM-DD (default: today)")
+    p.add_argument("--out-dir", default=str(OUT_DIR))
+    p.add_argument("--hn-json", help="read HN stories from this JSON file instead of the API (testing)")
+    p.add_argument("--dry-run", action="store_true", help="build the PDF but don't print")
+    args = p.parse_args()
+
+    config = Path(args.config).expanduser()
+    cfg = json.loads(config.read_text(encoding="utf-8"))
+    tz = ZoneInfo(cfg.get("timezone", "UTC"))
+    now = dt.datetime.now(tz)
+    day = dt.date.fromisoformat(args.date) if args.date else now.date()
+    news_cfg, hn_cfg = cfg["news"], cfg["hn"]
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        news_job = pool.submit(fetch_news, news_cfg["feeds"], now, news_cfg["max_age_hours"])
+        if args.hn_json:
+            hn_job = None
+        else:
+            hn_job = pool.submit(fetch_hn, hn_cfg["stories"])
+        per_feed, failed = news_job.result()
+        try:
+            if args.hn_json:
+                stories = json.loads(Path(args.hn_json).read_text(encoding="utf-8"))[: hn_cfg["stories"]]
+            else:
+                stories = hn_job.result()
+        except Exception:
+            stories = []
+            failed.append("Hacker News")
+
+    lead, headlines = pick_news(per_feed, news_cfg["headlines"])
+
+    def shape(item, summary=False):
+        out = {"title": item["title"], "source": item["source"], "lang": item["lang"],
+               "time": _stamp(item["published"], tz, now.date())}
+        if summary:
+            out["summary"] = _summary(item["summary"])
+        return out
+
+    priorities, prio_problem = load_priorities(cfg.get("priorities", {}))
+    prev = day - dt.timedelta(days=1)
+    prev_sudoku = sudoku_for(prev, cfg.get("sudoku", "medium"))
+
+    issue = {
+        "title": cfg["title"],
+        "place": cfg.get("place", ""),
+        "date": day.isoformat(),
+        "date_long": f"{day.strftime('%A')}, {day.day} {day.strftime('%B %Y')}",
+        "issue_no": (day - dt.date.fromisoformat(cfg["first_issue"])).days + 1,
+        "lead": shape(lead, summary=True) if lead else None,
+        "headlines": [shape(i) for i in headlines],
+        "hn": stories,
+        "failed": failed,
+        "priorities": priorities,
+        "priorities_problem": prio_problem,
+        "sudoku": sudoku_for(day, cfg.get("sudoku", "medium")),
+        "yesterday": {
+            "date_long": f"{prev.strftime('%A')}, {prev.day} {prev.strftime('%B')}",
+            "solution": prev_sudoku["solution"],
+            "puzzle": prev_sudoku["puzzle"],
+        },
+    }
+
+    out = Path(args.out_dir).expanduser()
+    pdf = out / f"{day.isoformat()}.pdf"
+    render(issue, config.parent / "paper.typ", out / "build" / day.isoformat(), pdf)
+    print(f"built {pdf}")
+    if failed:
+        print(f"didn't answer: {', '.join(failed)}")
+    if args.dry_run:
+        print("dry run: not printing")
+        return
+    print_pdf(pdf, cfg["printer"])
+    print("sent to printer")
+
+
+if __name__ == "__main__":
+    main()
