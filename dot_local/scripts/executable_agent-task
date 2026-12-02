@@ -42,8 +42,8 @@ herdr agent start "$SLUG" --kind claude --pane "$pane" --timeout 120000 -- \
 prompt=$(cat <<EOF
 Work the task described in the note "$NOTE".
 
-Read it with the memory MCP: search_notes for the title, then read_note. The note is the
-description -- there is no ticket.
+Read it with the silverbullet MCP (space Notes): search for the title, then read. The note is
+the description -- there is no ticket.
 
 Implement it in this worktree, on branch $BRANCH. When it is complete and 'just check' passes,
 open a PR with gh.

@@ -2,7 +2,7 @@
 
 **Every other host's unmanaged state lives in the notes store**, under `dotfiles/hosts/<host>` —
 what the box is, what `chezmoi apply` does not create, and which of that could be automated and
-has not been. Query the `memory` MCP.
+has not been. Query the `silverbullet` MCP (space `Notes`).
 
 pluto is the exception, and this file exists only for it: **pluto serves the notes store**, so
 rebuilding pluto is the one case the store cannot answer. What follows is the floor — enough to

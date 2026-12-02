@@ -18,7 +18,7 @@ hardware, with different hostnames?**
 
 - **Yes → `CLAUDE.md`.** Template traps, the data model, script ordering, `exact_` rules, what
   `just check` enforces. Facts about *editing this repo*.
-- **No → the notes store**, via the `memory` MCP:
+- **No → the notes store**, via the `silverbullet` MCP (space `Notes`):
 
   | | |
   |---|---|
@@ -906,7 +906,7 @@ tools/simulate-host mercury execute-template < dot_local/state/private_syncthing
 # Working in this repo
 
 - The user runs `chezmoi apply` themselves — don't run it for them.
-- **Before answering about a host, a service or a past incident, query the `memory` MCP** — this
+- **Before answering about a host, a service or a past incident, query the `silverbullet` MCP** — this
   file does not know any of it. See "Where documentation goes" above for what lives where, and
   write new knowledge to the right one.
 - **Specs and plans go to the notes store**, `dotfiles/specs/` and `dotfiles/plans/`,
