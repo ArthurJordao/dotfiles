@@ -147,7 +147,6 @@ hosts:
       media: "%h/media"
 
     quadlets:
-      - basic-memory
       - blocky
       - calibre-web-automated
       - cloudflare-ddns
@@ -167,14 +166,12 @@ hosts:
       # The dashboards are how you turn gaming mode back off.
       - {name: glance, stop_for_gaming: false}
       - {name: blocky, stop_for_gaming: false}
-      - {name: basic-memory, stop_for_gaming: false}
       - {name: silverbullet, stop_for_gaming: false}
     endpoints:
       - {name: books, port: 8083, public: true}
       - {name: dash, port: 1337, served_by: olivetin}
       - {name: dns, port: 8053, scheme: https, tls_insecure: true, log: false, served_by: coredns}
       - {name: home, port: 8088, served_by: glance}
-      - {name: memory, port: 8086, public: true, auth: bearer, web: false}
       - {name: music, port: 8089}
       # Public only for claude.ai's MCP calls: the endpoint, OAuth discovery,
       # and token/registration/revoke. Login and consent stay on the tailnet.

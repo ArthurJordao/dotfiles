@@ -6,7 +6,7 @@
 # dashboard button for "before I do something drastic".
 #
 # The git dir is outside the space (--separate-git-dir): git's object churn must
-# not reach the SilverBullet and basic-memory watchers indexing this tree.
+# not reach SilverBullet's watcher indexing this tree.
 #
 # Commits are unsigned by that repo's own config — machine-made snapshots make no
 # authorship claim, and a passphrase prompt would stop the timer after a reboot.

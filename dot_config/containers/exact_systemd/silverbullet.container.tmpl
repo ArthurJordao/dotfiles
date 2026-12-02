@@ -11,16 +11,15 @@ PublishPort=127.0.0.1:{{ template "endpoint-port" (dict "hosts" .hosts "endpoint
 
 Environment=TZ={{ .timezone }}
 
-# uid 0 so the files it writes belong to the host user and basic-memory can
-# index them.
+# uid 0 so the files it writes belong to the host user.
 User=0
 # The server's own data -- spaces.json, users.json, server.json, search index --
-# kept out of the notes so basic-memory never indexes it. Accounts and spaces
+# kept out of the notes folder. Accounts and spaces
 # are set up in the Dashboard, so a fresh volume starts the setup wizard.
 Volume=silverbullet-data:/data
 # The notes, registered in the Dashboard as space "notes" (folder /notes, path
-# /). Mounted rather than under /data/spaces, so the folder stays where
-# basic-memory, the daily paper and notes-backup read it.
+# /). Mounted rather than under /data/spaces, so the folder stays where the
+# daily paper and notes-backup read it.
 Volume=%h/memory/personal:/notes
 # The notes' .git is a pointer to a git dir kept outside the tree (notes-backup).
 # Mounted at the same path, read-only, so the pointer resolves and the space's

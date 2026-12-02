@@ -11,7 +11,7 @@
 # date order.
 #
 # Priorities come from `file`, or from `command` (any shell command printing
-# markdown), which wins when set. The default is the basic-memory note the
+# markdown), which wins when set. The default is the notes-store page the
 # assistant rewrites at 06:07, local to the notes store's host. Only its
 # `# Today` section is read for priorities: open `- [ ]` items, else plain
 # bullets, minus checked items and `skip_tags`. A `## Agenda` section prints

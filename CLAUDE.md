@@ -429,7 +429,7 @@ is how coredns and olivetin ran on pluto undeclared for a month.
 
 `web: false` says the port is not a browser UI. It keeps its Caddy block, DNS records and tunnel
 rule and loses only the dashboards — no tile, and no HTTP status probe, both of which would
-otherwise present a 404 as a service. `memory` (the basic-memory MCP server) is the one so far.
+otherwise present a 404 as a service. No endpoint sets it today.
 Read it with `hasKey`, never `| default`: sprig treats `false` as empty and flips it to `true`.
 C19 rejects a tile on such an endpoint, which would render nowhere.
 
@@ -742,8 +742,8 @@ What follows is only what the repo itself does.
   off. Also absent from `check-live`'s declared/failed-units sweep, so only the `dash` endpoint
   probe covers it. Keep `olivetin` current in `.chezmoidata/binaries.yaml`: CVE-2026-28790 covers
   unauthenticated action termination in exactly this guests-must-log-in configuration.
-- **The notes store is one directory, two containers** (basic-memory + SilverBullet) sharing
-  `%h/memory/personal/`. Nothing under that tree is chezmoi-managed: it is user content, and an
+- **The notes store is one directory, `%h/memory/personal/`, served by SilverBullet** — its web UI
+  and its MCP, mounted at `/notes` beside its own `/data` volume. Nothing under that tree is chezmoi-managed: it is user content, and an
   `index.md` the templates owned would revert every edit made in the web UI. Claude Code's own
   memory under `~/.claude/` keeps only feedback, because it must load with no MCP and with the
   store's host powered off.

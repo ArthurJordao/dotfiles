@@ -124,5 +124,5 @@ the dashboard's Server fieldset, and as `just check-binaries`.
   not exist; use `networkctl`.
 
 Credentials that no rebuild can regenerate — the 1Password vault, the tunnel `.json`, the
-Cloudflare API tokens, the `memory` bearer — are inventoried in the store under
+Cloudflare API tokens — are inventoried in the store under
 `dotfiles/reference/secrets and credentials`.
