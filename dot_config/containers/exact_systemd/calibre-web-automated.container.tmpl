@@ -11,10 +11,13 @@ AutoUpdate=registry
 # CWA is served as `books`, not under its own name.
 PublishPort=127.0.0.1:{{ template "endpoint-port" (dict "hosts" .hosts "endpoint" "books") }}:8083
 
-# Run as uid/gid 0, which maps to the host user (turisa) under rootless podman,
-# so CWA can write the Calibre library and ingest dirs.
-Environment=PUID=0
-Environment=PGID=0
+# keep-id maps the host user to the same uid inside, so `abc` is the host user
+# and CWA's files land owned by it. Never PUID=0: the ingest service drops to
+# `abc` and re-execs itself while uid is 0, so a root `abc` loops forever and
+# nothing is ever ingested.
+UserNS=keep-id
+Environment=PUID=%U
+Environment=PGID=%G
 Environment=UMASK=022
 Environment=TZ={{ .timezone }}
 # The inotify watcher misses files written while it restarts and never rescans,
