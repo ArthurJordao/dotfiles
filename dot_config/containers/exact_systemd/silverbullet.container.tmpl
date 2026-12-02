@@ -22,6 +22,11 @@ Volume=silverbullet-data:/data
 # /). Mounted rather than under /data/spaces, so the folder stays where
 # basic-memory, the daily paper and notes-backup read it.
 Volume=%h/memory/personal:/notes
+# The notes' .git is a pointer to a git dir kept outside the tree (notes-backup).
+# Mounted at the same path, read-only, so the pointer resolves and the space's
+# Revisions -- set to Unmanaged in the Dashboard -- can read the snapshots.
+# Managed would commit alongside notes-backup; read-only makes that impossible.
+Volume=%h/.local/state/notes-backup.git:%h/.local/state/notes-backup.git:ro
 
 [Service]
 Restart=always
