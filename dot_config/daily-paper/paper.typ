@@ -99,6 +99,10 @@
     text(size: size + 2pt, weight: "bold", fill: faint, str(i)),
     [
       #text(size: size, weight: "semibold", hyphenate: false, s.title)
+      #if s.at("summary", default: "") != "" {
+        v(-4pt)
+        text(size: 9pt, fill: soft, s.summary)
+      }
       #v(-3.5pt)
       #meta(s)
     ],

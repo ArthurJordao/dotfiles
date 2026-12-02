@@ -93,6 +93,20 @@ def _text(markup: str | None) -> str:
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
 
 
+def _standfirst(markup: str | None) -> str:
+    """The first paragraph with real text. Feeds append link-only paragraphs
+    ("Fonte"), open with a logo, or carry the whole article after it."""
+    if not markup:
+        return ""
+    for chunk in re.split(r"</?p\b[^>]*>|<br\s*/?>|\n\s*\n", html.unescape(markup), flags=re.I):
+        if re.fullmatch(r"\s*<a\b[^>]*>[^<]*</a>\s*", chunk, re.I):
+            continue
+        text = _text(chunk)
+        if len(text) >= 20:
+            return text
+    return ""
+
+
 def _date(value: str | None) -> dt.datetime | None:
     if not value:
         return None
@@ -122,7 +136,7 @@ def parse_feed(data: bytes) -> list[dict]:
     for title, summary, published in entries:
         title = _text(title)
         if title:
-            items.append({"title": title, "summary": _text(summary), "published": _date(published)})
+            items.append({"title": title, "summary": _standfirst(summary), "published": _date(published)})
     epoch = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
     items.sort(key=lambda i: i["published"] or epoch, reverse=True)
     return items
@@ -142,6 +156,13 @@ def back_sections(feeds: list[dict], per_feed: list[list[dict]], count: int) -> 
         sections.setdefault(feed["section"], []).extend(items)
     return [(name, sorted(items, key=lambda i: i["published"] or epoch, reverse=True)[:count])
             for name, items in sections.items()]
+
+
+def _summary(text: str, limit: int = 120) -> str:
+    """The feed's standfirst, cut at a word boundary."""
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
 
 
 def _stamp(published: dt.datetime | None, tz: ZoneInfo, today: dt.date) -> str:
@@ -479,8 +500,8 @@ def main() -> None:
     back = back_sections(news_cfg["feeds"], per_feed, news_cfg["headlines"])
 
     def shape(item):
-        return {"title": item["title"], "source": item["source"], "lang": item["lang"],
-                "time": _stamp(item["published"], tz, now.date())}
+        return {"title": item["title"], "summary": _summary(item["summary"]), "source": item["source"],
+                "lang": item["lang"], "time": _stamp(item["published"], tz, now.date())}
 
     priorities, agenda, prio_problem = load_priorities(cfg.get("priorities", {}), day, tz)
     prev = day - dt.timedelta(days=1)
