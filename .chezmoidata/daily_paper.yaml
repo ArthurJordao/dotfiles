@@ -4,19 +4,24 @@
 # ~/.config/daily-paper/config.json, which the script reads; `time` also drives
 # the timer, read against the fleet-wide `timezone`.
 #
+# Hacker News fills the front: `stories` in full, then `more` as one-liners.
+# The feeds fill the back, one column per distinct `section`, newest first.
 # A feed that fails or times out is named on the page and skipped. Each feed is
 # sorted by date and cut at `max_age_hours` -- some (the Guardian's) are not in
-# date order. The lead is the newest item of the first feed; the headlines
-# after it are taken round-robin in this order, so every outlet shows up.
+# date order.
 #
 # Priorities come from `file`, or from `command` (any shell command printing
-# markdown), which wins when set. Open `- [ ]` items are used, else plain
-# bullets; checked items and `skip_tags` are left out.
+# markdown), which wins when set. The default is the basic-memory note the
+# assistant rewrites at 06:07, local to the notes store's host. Only its
+# `# Today` section is read for priorities: open `- [ ]` items, else plain
+# bullets, minus checked items and `skip_tags`. A `## Agenda` section prints
+# as a "Today" box above them, left off when absent. A note whose frontmatter
+# `date:` (else file mtime) is before today prints as an empty box.
 
 daily_paper:
   title: The Pluto Post
   place: Florianópolis
-  first_issue: "2026-12-01"
+  first_issue: "2026-12-02"
   time: "06:30"
 
   printer:
@@ -31,20 +36,22 @@ daily_paper:
       - print-color-mode=monochrome
 
   priorities:
-    file: ~/.config/daily-paper/priorities.md
+    file: ~/memory/personal/daily-paper/priorities.md
     skip_tags: [someday]
     max: 6
+    max_agenda: 8
 
   sudoku: medium
 
   news:
-    headlines: 5
+    headlines: 8
     max_age_hours: 36
     feeds:
-      - {name: Agência Brasil, lang: pt, url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml"}
-      - {name: The Guardian, lang: en, url: "https://www.theguardian.com/world/rss"}
-      - {name: Brasil de Fato, lang: pt, url: "https://www.brasildefato.com.br/feed/"}
-      - {name: Al Jazeera, lang: en, url: "https://www.aljazeera.com/xml/rss/all.xml"}
+      - {name: Agência Brasil, section: Brasil, lang: pt, url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml"}
+      - {name: The Guardian, section: World, lang: en, url: "https://www.theguardian.com/world/rss"}
+      - {name: Brasil de Fato, section: Brasil, lang: pt, url: "https://www.brasildefato.com.br/feed/"}
+      - {name: Al Jazeera, section: World, lang: en, url: "https://www.aljazeera.com/xml/rss/all.xml"}
 
   hn:
-    stories: 6
+    stories: 8
+    more: 6

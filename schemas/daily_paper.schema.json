@@ -42,7 +42,8 @@
             "file": {"type": "string", "description": "Markdown file; ~ is expanded."},
             "command": {"type": "string", "description": "Shell command printing markdown. Wins over `file`."},
             "skip_tags": {"type": "array", "items": {"type": "string", "pattern": "^[\\w-]+$"}},
-            "max": {"type": "integer", "minimum": 1, "maximum": 12}
+            "max": {"type": "integer", "minimum": 1, "maximum": 12},
+            "max_agenda": {"type": "integer", "minimum": 1, "maximum": 12, "description": "Agenda lines printed from the note's `## Agenda` section."}
           }
         },
         "sudoku": {"enum": ["easy", "medium", "hard"]},
@@ -51,17 +52,18 @@
           "additionalProperties": false,
           "required": ["headlines", "max_age_hours", "feeds"],
           "properties": {
-            "headlines": {"type": "integer", "minimum": 0, "description": "Headlines after the lead."},
+            "headlines": {"type": "integer", "minimum": 0, "description": "Headlines per section on the back."},
             "max_age_hours": {"type": "integer", "minimum": 1},
             "feeds": {
               "type": "array",
-              "description": "RSS 2.0 or Atom. Order matters: the lead comes from the first, headlines round-robin.",
+              "description": "RSS 2.0 or Atom. Sections appear in the order their first feed does.",
               "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["name", "url", "lang"],
+                "required": ["name", "section", "url", "lang"],
                 "properties": {
                   "name": {"type": "string", "minLength": 1},
+                  "section": {"type": "string", "minLength": 1, "description": "Column heading on the back; feeds sharing one are merged."},
                   "url": {"type": "string", "pattern": "^https?://"},
                   "lang": {"type": "string", "description": "ISO 639-1; sets typst's hyphenation language.", "pattern": "^[a-z]{2}$"}
                 }
@@ -72,9 +74,10 @@
         "hn": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["stories"],
+          "required": ["stories", "more"],
           "properties": {
-            "stories": {"type": "integer", "minimum": 0}
+            "stories": {"type": "integer", "minimum": 1, "description": "Printed in full; the first is the lead."},
+            "more": {"type": "integer", "minimum": 0, "description": "Further stories as one-line headlines."}
           }
         }
       }

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""daily-paper -- news, Hacker News, priorities and a sudoku on one two-sided
-A4 sheet. Standard library only.
+"""daily-paper -- Hacker News, the day's priorities and agenda on the front;
+general news and a sudoku on the back. One two-sided A4 sheet, with the day's agenda when the priorities note carries one.
+Standard library only.
 
     daily-paper                      # build today's issue and print it
     daily-paper --dry-run            # build the PDF, don't print
@@ -132,24 +133,15 @@ def recent(items: list[dict], now: dt.datetime, max_age_hours: int) -> list[dict
     return [i for i in items if i["published"] is None or i["published"] >= cutoff]
 
 
-def pick_news(per_feed: list[list[dict]], headlines: int) -> tuple[dict | None, list[dict]]:
-    """The lead is the newest item of the first feed that has any; the
-    headlines after it go round-robin across feeds in config order."""
-    queues = [list(items) for items in per_feed]
-    lead = next((q.pop(0) for q in queues if q), None)
-    picked = []
-    while len(picked) < headlines and any(queues):
-        for q in queues:
-            if q and len(picked) < headlines:
-                picked.append(q.pop(0))
-    return lead, picked
-
-
-def _summary(text: str, limit: int = 260) -> str:
-    if len(text) <= limit:
-        return text
-    cut = text[:limit].rsplit(" ", 1)[0].rstrip(",;:.")
-    return cut + "…"
+def back_sections(feeds: list[dict], per_feed: list[list[dict]], count: int) -> list[tuple[str, list[dict]]]:
+    """The back's news: one section per distinct `section`, in config order,
+    each the newest `count` items across its feeds."""
+    epoch = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+    sections: dict[str, list[dict]] = {}
+    for feed, items in zip(feeds, per_feed):
+        sections.setdefault(feed["section"], []).extend(items)
+    return [(name, sorted(items, key=lambda i: i["published"] or epoch, reverse=True)[:count])
+            for name, items in sections.items()]
 
 
 def _stamp(published: dt.datetime | None, tz: ZoneInfo, today: dt.date) -> str:
@@ -217,9 +209,61 @@ def parse_priorities(markdown: str, skip_tags: set[str], limit: int) -> list[str
     return (open_tasks or bullets)[:limit]
 
 
-def load_priorities(cfg: dict) -> tuple[list[str], str | None]:
-    """Returns (items, problem). A problem is printed on the page, small."""
+AGENDA_HEADINGS = {"agenda", "calendar", "today's agenda"}
+HEADING_RE = re.compile(r"^\s*#{1,6}\s+(.*?)\s*#*\s*$")
+AGENDA_RE = re.compile(r"^\s*[-*+]\s+(?:(?P<time>\d{1,2}[:h]\d{2}(?:\s*[-\u2013]\s*\d{1,2}[:h]\d{2})?"
+                       r"|all[- ]day)\s*:?\s+)?(?P<title>.+?)\s*$", re.I)
+
+
+def split_note(markdown: str) -> tuple[str, str | None]:
+    """(priorities text, agenda text). The agenda is the section under an
+    Agenda heading, None when there is none. With a `# Today` heading, only
+    its section is read for priorities; otherwise everything but the agenda."""
+    prio, agenda, today = [], [], []
+    section, saw_today, saw_agenda = None, False, False
+    for line in markdown.splitlines():
+        h = HEADING_RE.match(line)
+        if h:
+            name = h.group(1).strip().lower()
+            section = "agenda" if name in AGENDA_HEADINGS else ("today" if name == "today" else "other")
+            saw_today |= section == "today"
+            saw_agenda |= section == "agenda"
+            continue
+        if section == "agenda":
+            agenda.append(line)
+        else:
+            prio.append(line)
+            if section == "today":
+                today.append(line)
+    return "\n".join(today if saw_today else prio), "\n".join(agenda) if saw_agenda else None
+
+
+def parse_agenda(markdown: str, limit: int) -> list[dict]:
+    items = []
+    for line in markdown.splitlines():
+        m = AGENDA_RE.match(line)
+        if not m:
+            continue
+        time = m.group("time") or ""
+        if time.lower().replace("-", " ") == "all day":
+            time = "All day"
+        items.append({"time": time, "title": _clean(m.group("title"))})
+    return items[:limit]
+
+
+def note_date(markdown: str) -> dt.date | None:
+    """The `date:` in the note's frontmatter, if it has one."""
+    m = re.match(r"\A---\s*\n(.*?)\n---\s*$", markdown, re.S | re.M)
+    d = m and re.search(r"^date:\s*['\"]?(\d{4}-\d{2}-\d{2})", m.group(1), re.M)
+    return dt.date.fromisoformat(d.group(1)) if d else None
+
+
+def load_priorities(cfg: dict, day: dt.date, tz: ZoneInfo) -> tuple[list[str], list[dict] | None, str | None]:
+    """Returns (priorities, agenda, problem). agenda is None when the note has
+    no Agenda section. A note dated before `day` counts as missing: an empty
+    box beats yesterday's list. A problem is printed on the page, small."""
     try:
+        written = None
         if cfg.get("command"):
             out = subprocess.run(cfg["command"], shell=True, check=True,
                                  capture_output=True, text=True, timeout=30)
@@ -227,14 +271,20 @@ def load_priorities(cfg: dict) -> tuple[list[str], str | None]:
         elif cfg.get("file"):
             path = Path(cfg["file"]).expanduser()
             if not path.exists():
-                return [], f"{path.name} not found"
+                return [], None, f"{path.name} not found"
             text = path.read_text(encoding="utf-8")
+            written = dt.datetime.fromtimestamp(path.stat().st_mtime, tz).date()
         else:
-            return [], None
+            return [], None, None
     except Exception as exc:  # a missing list shouldn't stop the paper
-        return [], f"couldn't read priorities ({exc.__class__.__name__})"
+        return [], None, f"couldn't read priorities ({exc.__class__.__name__})"
+    dated = note_date(text) or written
+    if dated is not None and dated < day:
+        return [], None, f"No note for today yet (last one {dated.day} {dated.strftime('%b')})."
     skip = {t.lower().lstrip("#") for t in cfg.get("skip_tags", [])}
-    return parse_priorities(text, skip, cfg.get("max", 6)), None
+    prio_text, agenda_text = split_note(text)
+    agenda = parse_agenda(agenda_text, cfg.get("max_agenda", 8)) if agenda_text is not None else None
+    return parse_priorities(prio_text, skip, cfg.get("max", 6)), agenda, None
 
 
 # --------------------------------------------------------------------- Sudoku
@@ -322,19 +372,38 @@ def _typst(*args: str) -> str:
     return subprocess.run([exe, *args], check=True, capture_output=True, text=True).stdout
 
 
-def trim(issue: dict) -> bool:
-    """Drop the least important line, so the front fits one page. False once
-    there is nothing left worth dropping."""
-    if len(issue["hn"]) > 3:
+def trim_news(issue: dict) -> bool:
+    """Drop the front's least important HN line: the one-liners first, then
+    full stories down to 4. False once there is nothing left worth dropping."""
+    if issue["hn_more"]:
+        issue["hn_more"].pop()
+    elif len(issue["hn"]) > 4:
         issue["hn"].pop()
-    elif len(issue["headlines"]) > 3:
-        issue["headlines"].pop()
-    elif issue["lead"] and issue["lead"].get("summary"):
-        issue["lead"]["summary"] = ""
-    elif issue["hn"]:
-        issue["hn"].pop()
-    elif issue["headlines"]:
-        issue["headlines"].pop()
+    else:
+        return False
+    return True
+
+
+def trim_back(issue: dict) -> bool:
+    """One line off the longest section on the back, down to 2 each."""
+    longest = max(issue["back"], key=lambda sec: len(sec["items"]), default=None)
+    if longest is None or len(longest["items"]) <= 2:
+        return False
+    longest["items"].pop()
+    return True
+
+
+def trim_side(issue: dict) -> bool:
+    """Same for the agenda and priorities: the calendar gives way first."""
+    agenda, prio = issue["agenda"] or [], issue["priorities"]
+    if len(agenda) > 4:
+        agenda.pop()
+    elif len(prio) > 4:
+        prio.pop()
+    elif len(agenda) > 1:
+        agenda.pop()
+    elif len(prio) > 1:
+        prio.pop()
     else:
         return False
     return True
@@ -348,8 +417,19 @@ def render(issue: dict, layout: Path, workdir: Path, pdf: Path) -> None:
     while True:
         (workdir / "issue.json").write_text(json.dumps(issue, ensure_ascii=False, indent=2), encoding="utf-8")
         # One sheet, duplex: if the back is not page 2, every side after is misprinted.
-        back = int(_typst("eval", *root, "--in", src, "query(<back>).first().value"))
-        if back <= 2 or not trim(issue):
+        fit = json.loads(_typst("eval", *root, "--in", src,
+                                "(back: query(<back>).first().value, end: query(<end>).first().value,"
+                                " side: query(<right-full>).first().value)"))
+        if fit["end"] > fit["back"]:
+            if not trim_back(issue):
+                break
+        elif fit["side"]:
+            if not trim_side(issue):
+                break
+        elif fit["back"] > 2:
+            if not trim_news(issue):
+                break
+        else:
             break
     _typst("compile", *root, src, str(pdf))
 
@@ -385,27 +465,24 @@ def main() -> None:
         if args.hn_json:
             hn_job = None
         else:
-            hn_job = pool.submit(fetch_hn, hn_cfg["stories"])
+            hn_job = pool.submit(fetch_hn, hn_cfg["stories"] + hn_cfg["more"])
         per_feed, failed = news_job.result()
+        hn_problem = None
         try:
             if args.hn_json:
-                stories = json.loads(Path(args.hn_json).read_text(encoding="utf-8"))[: hn_cfg["stories"]]
+                stories = json.loads(Path(args.hn_json).read_text(encoding="utf-8"))
             else:
                 stories = hn_job.result()
         except Exception:
-            stories = []
-            failed.append("Hacker News")
+            stories, hn_problem = [], "Hacker News didn't answer this morning."
 
-    lead, headlines = pick_news(per_feed, news_cfg["headlines"])
+    back = back_sections(news_cfg["feeds"], per_feed, news_cfg["headlines"])
 
-    def shape(item, summary=False):
-        out = {"title": item["title"], "source": item["source"], "lang": item["lang"],
-               "time": _stamp(item["published"], tz, now.date())}
-        if summary:
-            out["summary"] = _summary(item["summary"])
-        return out
+    def shape(item):
+        return {"title": item["title"], "source": item["source"], "lang": item["lang"],
+                "time": _stamp(item["published"], tz, now.date())}
 
-    priorities, prio_problem = load_priorities(cfg.get("priorities", {}))
+    priorities, agenda, prio_problem = load_priorities(cfg.get("priorities", {}), day, tz)
     prev = day - dt.timedelta(days=1)
     prev_sudoku = sudoku_for(prev, cfg.get("sudoku", "medium"))
 
@@ -415,11 +492,13 @@ def main() -> None:
         "date": day.isoformat(),
         "date_long": f"{day.strftime('%A')}, {day.day} {day.strftime('%B %Y')}",
         "issue_no": (day - dt.date.fromisoformat(cfg["first_issue"])).days + 1,
-        "lead": shape(lead, summary=True) if lead else None,
-        "headlines": [shape(i) for i in headlines],
-        "hn": stories,
+        "hn": stories[: hn_cfg["stories"]],
+        "hn_more": stories[hn_cfg["stories"] : hn_cfg["stories"] + hn_cfg["more"]],
+        "hn_problem": hn_problem,
+        "back": [{"name": name, "items": [shape(i) for i in items]} for name, items in back],
         "failed": failed,
         "priorities": priorities,
+        "agenda": agenda,
         "priorities_problem": prio_problem,
         "sudoku": sudoku_for(day, cfg.get("sudoku", "medium")),
         "yesterday": {
@@ -433,8 +512,8 @@ def main() -> None:
     pdf = out / f"{day.isoformat()}.pdf"
     render(issue, config.parent / "paper.typ", out / "build" / day.isoformat(), pdf)
     print(f"built {pdf}")
-    if failed:
-        print(f"didn't answer: {', '.join(failed)}")
+    if failed or hn_problem:
+        print(f"didn't answer: {', '.join(failed + (['Hacker News'] if hn_problem else []))}")
     if args.dry_run:
         print("dry run: not printing")
         return
