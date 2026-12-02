@@ -16,6 +16,9 @@ PublishPort=127.0.0.1:{{ template "endpoint-port" (dict "hosts" .hosts "endpoint
 # `abc` and re-execs itself while uid is 0, so a root `abc` loops forever and
 # nothing is ever ingested.
 UserNS=keep-id
+# keep-id also defaults the process user to the host uid; s6 init must start as
+# root (a subuid here) to remap `abc`, or every chown fails and nothing starts.
+User=0
 Environment=PUID=%U
 Environment=PGID=%G
 Environment=UMASK=022
