@@ -20,6 +20,9 @@ ingress:
 {{- range (index $host "endpoints" | default list) }}
 {{- if and (hasKey . "port") (index . "public" | default false) }}
   - hostname: {{ .name }}.{{ $domain }}
+{{- with index . "public_path" }}
+    path: '{{ . }}'
+{{- end }}
 {{- if eq (index . "auth" | default "") "bearer" }}
     # Via Caddy, not the app port: Caddy is where the bearer token is checked.
     service: https://127.0.0.1:443

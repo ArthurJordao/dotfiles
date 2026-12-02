@@ -341,6 +341,11 @@
           "description": "Non-container service listening on this port. Absent means a quadlet must publish it, which is what tools/check-consistency enforces.",
           "minLength": 1
         },
+        "public_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Regex limiting the public tunnel route to matching request paths (cloudflared ingress `path:`); everything else falls through to the 404 catch-all. LAN and tailnet clients still reach the whole service via Caddy. Requires `public` (C28)."
+        },
         "web": {
           "type": "boolean",
           "default": true,

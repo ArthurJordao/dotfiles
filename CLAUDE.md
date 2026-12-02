@@ -411,7 +411,12 @@ dependents but start only to dependencies — stopping a pod takes its container
 it alone brings up an empty pod.
 
 Endpoint fields: `name` (required), `port` (omit ⇒ DNS-only, no Caddy block, no tunnel),
-`public`, `ddns`, `scheme`, `tls_insecure`, `log`, `served_by`, `web`, `probe_port`, `auth`.
+`public`, `public_path`, `ddns`, `scheme`, `tls_insecure`, `log`, `served_by`, `web`, `probe_port`, `auth`.
+
+`public_path` is a regex that narrows a `public` endpoint's tunnel route to matching paths (cloudflared
+ingress `path:`); the rest falls to the 404 catch-all, while LAN and tailnet still reach everything via
+Caddy. C28 rejects it without `public` and a port. `notes` uses it to expose only SilverBullet's MCP
+and OAuth endpoints, since claude.ai calls from Anthropic's servers and cannot use the tailnet.
 
 `ddns: true` makes the `cloudflare-ddns` container keep that hostname's public A record on the
 current WAN IP. Independent of `public`, which routes a hostname through the tunnel instead.

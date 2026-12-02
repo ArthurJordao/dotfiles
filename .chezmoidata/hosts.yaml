@@ -176,7 +176,12 @@ hosts:
       - {name: home, port: 8088, served_by: glance}
       - {name: memory, port: 8086, public: true, auth: bearer, web: false}
       - {name: music, port: 8089}
-      - {name: notes, port: 8087}
+      # Public only for claude.ai's MCP calls: the endpoint, OAuth discovery,
+      # and token/registration/revoke. Login and consent stay on the tailnet.
+      - name: notes
+        port: 8087
+        public: true
+        public_path: '^/(\.mcp|\.well-known/oauth-[a-z-]+(/.*)?|\.auth/(mcp/token|register|revoke))$'
       - {name: shelfmark, port: 8084}
       - {name: slskd, port: 5030}
       - {name: wallabag, port: 8085}

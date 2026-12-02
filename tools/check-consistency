@@ -199,6 +199,14 @@ for name in sorted(hosts):
                         "emits no Caddy block, so nothing checks the token"
                         % (name, endpoint["name"]))
 
+    # C28 -- `public_path` narrows a tunnel route, so on an endpoint with no
+    # route it narrows nothing: without `public` and a port no ingress is emitted.
+    for endpoint in endpoints:
+        if "public_path" in endpoint and not (endpoint.get("public") and "port" in endpoint):
+            fail("C28", "%s: endpoint %r sets `public_path` but is not `public` with a "
+                        "port -- there is no tunnel route for it to limit"
+                        % (name, endpoint["name"]))
+
 # C20 -- a name declared as both a package and a binary races: whichever runs
 # last wins, and the pinned version is silently not the one installed.
 for name in sorted(hosts):
