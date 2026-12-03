@@ -5,6 +5,8 @@ sourceDir = {{ .chezmoi.sourceDir | quote }}
 
 [env]
   OP_ACCOUNT = "my.1password.com"
+  # A service-account token (e.g. from a repo's direnv) outranks OP_ACCOUNT; empty disables it.
+  OP_SERVICE_ACCOUNT_TOKEN = ""
 
 [onepassword]
   command = "op"

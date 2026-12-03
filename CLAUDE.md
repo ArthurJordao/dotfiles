@@ -149,6 +149,9 @@ Silent failures worth knowing:
   lookup fails with `no entry for key "value"` — the trap to know when touching `tools/mock-op`.
   A login item's username/password are section-less for this purpose, so it needs
   `onepasswordDetailsFields`, which keys on the field's `purpose` instead.
+- **`OP_SERVICE_ACCOUNT_TOKEN` in the caller's environment outranks `OP_ACCOUNT`**, so an apply
+  run from a directory whose direnv exports one fails with `"dotfiles" isn't a vault in this
+  account`. `.chezmoi.toml.tmpl`'s `[env]` blanks it; `op` treats empty as unset.
 - **`tools/mock-op` renders every field as `mock:<name>`**, so a template that *parses* a
   1Password value rather than passing it through fails only under `just check`. Give the field a
   real value in mock-op's awk branch — `trust` is the one so far.
