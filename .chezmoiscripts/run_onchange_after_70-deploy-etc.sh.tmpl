@@ -120,6 +120,23 @@ sudo systemctl reload {{ $u }} || sudo systemctl restart {{ $u }}
 sudo systemctl restart {{ $u }}
 {{ end }}
 {{ end -}}
+{{ if has "print-server" $roles -}}
+# --- print-server: CUPS state, not files; cupsd rewrites printers.conf ---
+
+# cups.service, not cups.socket: the socket is unix-only, and an on-demand
+# cupsd idles out and closes 631 under the LAN clients.
+sudo systemctl enable --now cups.service
+# ufw already limits who reaches 631. The alias is needed because cupsd rejects
+# a Host header it does not know.
+sudo cupsctl --share-printers --remote-any ServerAlias={{ .hostname }}.{{ .domain }}
+# Raw: clients send ESC/POS bytes, encoded CP850 for accents.
+if ! lpstat -v termica >/dev/null 2>&1; then
+    sudo lpadmin -p termica -E -o printer-is-shared=true \
+        -D "POS-58 58mm (ESC/POS, raw)" \
+        -v 'usb://YICHIP3121/POS-58%20Printer?serial=B120300001'
+fi
+
+{{ end -}}
 {{ if has "samba" $roles -}}
 {{- $s := index .secrets.items "samba" -}}
 {{- /* A login item's username and password carry no section, so

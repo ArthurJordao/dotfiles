@@ -156,6 +156,10 @@
               {
                 "const": "daily-paper",
                 "description": "Prints the morning paper: a CUPS queue for the printer and daily-paper.timer."
+              },
+              {
+                "const": "print-server",
+                "description": "Shares the USB thermal printer as a raw CUPS queue (`termica`) on the LAN."
               }
             ]
           }

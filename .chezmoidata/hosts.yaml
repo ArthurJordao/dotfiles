@@ -16,6 +16,7 @@
 #   edge       Caddy, CoreDNS, cloudflared, /etc deploy
 #   samba      serves an SMB share of a `storage` mount to the LAN and tailnet
 #   daily-paper  prints the morning paper (CUPS queue + daily-paper.timer)
+#   print-server  shares the USB thermal printer as a raw CUPS queue on the LAN
 #
 # `os` and `distro` are what a template reads instead of .chezmoi.os — chezmoi's
 # own value cannot be overridden, so simulate-host could not render another
@@ -58,7 +59,7 @@ hosts:
       tailscale: 100.84.63.99
 
   mars:
-    roles: [podman, gui, dev, agent, gaming, minecraft, sunshine, emulation, samba]
+    roles: [podman, gui, dev, agent, gaming, minecraft, sunshine, emulation, samba, print-server]
     os: linux
     distro: arch
     user: turisa

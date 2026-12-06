@@ -43,6 +43,7 @@ packages:
       - steamos-manager
     gui:
       - 1password
+      - cups
       - firefox
       - qbittorrent
       - ttf-firacode-nerd
@@ -58,6 +59,8 @@ packages:
       # do not. check-consistency C24 requires it wherever firewall.yaml has
       # rules.
       - ufw
+    print-server:
+      - cups
     samba:
       - avahi
       - samba
