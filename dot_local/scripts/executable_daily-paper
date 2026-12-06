@@ -6,6 +6,10 @@ Standard library only.
     daily-paper                      # build today's issue and print it
     daily-paper --dry-run            # build the PDF, don't print
     daily-paper --date 2026-12-24 --dry-run
+    daily-paper --reprint            # print today's stored PDF again, no rebuild
+    daily-paper --reprint --date 2026-12-05
+
+Every issue is kept as <out-dir>/<date>.pdf.
 
 Settings come from config.json (rendered from .chezmoidata/daily_paper.yaml);
 the typst layout is paper.typ beside it. A source that fails is named on the
@@ -472,6 +476,7 @@ def main() -> None:
     p.add_argument("--out-dir", default=str(OUT_DIR))
     p.add_argument("--hn-json", help="read HN stories from this JSON file instead of the API (testing)")
     p.add_argument("--dry-run", action="store_true", help="build the PDF but don't print")
+    p.add_argument("--reprint", action="store_true", help="print the stored PDF for the date; never rebuilds")
     args = p.parse_args()
 
     config = Path(args.config).expanduser()
@@ -479,6 +484,16 @@ def main() -> None:
     tz = ZoneInfo(cfg.get("timezone", "UTC"))
     now = dt.datetime.now(tz)
     day = dt.date.fromisoformat(args.date) if args.date else now.date()
+    out = Path(args.out_dir).expanduser()
+    pdf = out / f"{day.isoformat()}.pdf"
+
+    if args.reprint:
+        if not pdf.exists():
+            sys.exit(f"no stored issue for {day.isoformat()} ({pdf})")
+        print_pdf(pdf, cfg["printer"])
+        print(f"sent {pdf} to printer")
+        return
+
     news_cfg, hn_cfg = cfg["news"], cfg["hn"]
 
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -529,8 +544,6 @@ def main() -> None:
         },
     }
 
-    out = Path(args.out_dir).expanduser()
-    pdf = out / f"{day.isoformat()}.pdf"
     render(issue, config.parent / "paper.typ", out / "build" / day.isoformat(), pdf)
     print(f"built {pdf}")
     if failed or hn_problem:
