@@ -83,7 +83,7 @@ pinned_versions=$(printf '%s\n' "${pins[@]}" | cut -d'|' -f2 | sort -u | tr '\n'
 upstream_version=$(paper_latest_version)
 newer_version=""
 if [ -n "$upstream_version" ] &&
-   ! printf '%s' "$pinned_versions" | grep -qw "$upstream_version"; then
+   ! grep -qwF -- "$upstream_version" <<<"$pinned_versions"; then
     newer_version="$upstream_version"
 fi
 

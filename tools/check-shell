@@ -34,7 +34,7 @@ HOSTS="$(./tools/hosts)"
 fail=0 n=0 seen=""
 
 is_shell() {
-    head -1 "$1" 2>/dev/null | grep -qE '^#!(/usr/bin/env +|.*/)(ba)?sh( |$)'
+    grep -qE '^#!(/usr/bin/env +|.*/)(ba)?sh( |$)' < <(head -1 "$1" 2>/dev/null)
 }
 
 check() { # $1 = file to check, $2 = label to report it as
