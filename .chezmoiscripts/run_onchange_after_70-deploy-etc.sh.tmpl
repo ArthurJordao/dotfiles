@@ -11,7 +11,7 @@
 {{- if hasKey $byHost .hostname -}}
 {{- $groups = append $groups (dict "name" .hostname "def" (index $byHost .hostname)) -}}
 {{- end -}}
-{{ if or $groups (has "daily-paper" $roles) -}}
+{{ if or $groups (has "daily-paper" $roles) (has "print-notes" $roles) -}}
 #!/bin/bash
 set -euo pipefail
 
@@ -164,6 +164,23 @@ fi
 if [ "$(lpstat -v {{ $p.queue }} 2>/dev/null | sed -n 's/^device for [^:]*: //p')" != "{{ $p.uri }}" ]; then
     sudo lpadmin -p {{ $p.queue }} -E -v {{ $p.uri }} -m everywhere ||
         echo "  warning: no {{ $p.queue }} queue -- with the printer on, run: sudo lpadmin -p {{ $p.queue }} -E -v {{ $p.uri }} -m everywhere"
+fi
+
+{{ end -}}
+{{ if has "print-notes" $roles -}}
+{{- $server := "" -}}
+{{- range $name, $h := .hosts -}}
+{{- if has "print-server" (index $h "roles" | default list) -}}{{- $server = $name -}}{{- end -}}
+{{- end -}}
+{{- if not $server -}}{{- fail "print-notes needs a host with the print-server role" -}}{{- end -}}
+{{- $uri := printf "ipp://%s.%s:631/printers/termica" $server .domain -}}
+# --- print-notes: a local raw queue forwarding to the print-server's thermal ---
+
+# Local, so a job queued while the print-server is off waits here and prints
+# when it is back; retry-job keeps a failed send from stopping the queue.
+# Raw on both ends: print-notes sends ESC/POS.
+if [ "$(lpstat -v termica 2>/dev/null | sed -n 's/^device for [^:]*: //p')" != "{{ $uri }}" ]; then
+    sudo lpadmin -p termica -E -v {{ $uri }} -o printer-error-policy=retry-job
 fi
 
 {{ end -}}

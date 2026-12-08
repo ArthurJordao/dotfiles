@@ -1,0 +1,8 @@
+[Unit]
+Description=Hand queued SilverBullet notes to CUPS
+
+[Service]
+Type=oneshot
+# The path unit fires on create; let SilverBullet finish writing the page.
+ExecStartPre=/bin/sleep 2
+ExecStart=%h/.local/scripts/print-notes

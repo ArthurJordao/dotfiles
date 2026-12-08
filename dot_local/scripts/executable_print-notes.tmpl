@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""print-notes -- print what SilverBullet's `Print: this note` commands queued.
+
+Each page in the outbox is handed to CUPS and then deleted: a thermal job as
+ESC/POS bytes on a raw queue, an A4 job typeset by typst. CUPS holds a job
+while its printer is off, so nothing waits on this script. A page that cannot
+be handed over moves to the failed dir, where SilverBullet shows it.
+
+    print-notes            # drain the outbox (print-notes.path runs this)
+    print-notes --dry-run  # render into ./print-notes-dry-run/, print nothing
+
+Standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+SPACE = Path.home() / "memory/personal"
+OUTBOX = SPACE / "print/outbox"
+FAILED = SPACE / "print/failed"
+LAYOUT = Path.home() / ".config/print-notes/note.typ"
+TZ = ZoneInfo("{{ .timezone }}")
+
+THERMAL_QUEUE = "termica"
+A4_QUEUE = "{{ .daily_paper.printer.queue }}"
+A4_OPTIONS = ["media=A4", "sides=two-sided-long-edge"]
+
+# ------------------------------------------------------------------ outbox
+
+
+def split_frontmatter(raw: str) -> tuple[dict[str, str], str] | None:
+    """One leading `---` block whose every line is `key: value` (or a YAML
+    list continuation). The guard keeps a leading `---` rule from being eaten."""
+    if not raw.startswith("---\n"):
+        return None
+    end = raw.find("\n---\n", 3)
+    if end == -1:
+        return None
+    fields: dict[str, str] = {}
+    for line in raw[4:end].splitlines():
+        if not line.strip() or re.match(r"^([ \t]+\S|-[ \t]+\S)", line):
+            continue
+        m = re.match(r"^([A-Za-z_][\w-]*):\s?(.*)$", line)
+        if not m:
+            return None
+        fields[m[1]] = m[2].strip().strip("'\"")
+    if not fields:
+        return None
+    return fields, raw[end + 5:]
+
+
+def parse_job(raw: str, name: str) -> dict:
+    """Our header, then (at most) the note's own frontmatter."""
+    first = split_frontmatter(raw.lstrip("\n"))
+    if not first:
+        return {"source": name, "queued": "", "target": "thermal", "title": name, "body": raw}
+    head, rest = first
+    note = split_frontmatter(rest.lstrip("\n"))
+    own = {}
+    if note:
+        own, rest = note
+    source = head.get("source", name)
+    return {
+        "source": source,
+        "queued": head.get("queued", ""),
+        "target": "a4" if head.get("target") == "a4" else "thermal",
+        "title": own.get("title") or source.rsplit("/", 1)[-1],
+        "body": rest.lstrip("\n").rstrip() + "\n",
+    }
+
+
+# ----------------------------------------------------------------- markdown
+
+
+def inline(text: str) -> str:
+    text = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", text)
+    text = re.sub(r"\[\[([^\]|]+\|)?([^\]]+)\]\]", r"\2", text)
+    text = re.sub(r"\[([^\]]+)\]\(([^)]*)\)", r"\1", text)
+    text = re.sub(r"`([^`]+)`", r"[\1]", text)
+    text = re.sub(r"(\*\*|__)(.+?)\1", r"\2", text)
+    text = re.sub(r"(?<![\w*])([*_])(?!\s)(.+?)(?<!\s)\1(?![\w*])", r"\2", text)
+    text = re.sub(r"~~(.+?)~~", r"\1", text)
+    return text
+
+
+def blocks(md: str) -> list[tuple]:
+    """("h", depth, text) ("p", text) ("li", marker, text) ("quote", text)
+    ("code", lines) ("hr",) ("blank",) -- enough for a note on 58mm paper."""
+    out: list[tuple] = []
+    lines = md.splitlines()
+    i = 0
+    para: list[str] = []
+
+    def flush():
+        if para:
+            out.append(("p", inline(" ".join(s.strip() for s in para))))
+            para.clear()
+
+    while i < len(lines):
+        line = lines[i]
+        s = line.strip()
+        if s.startswith("```") or s.startswith("~~~"):
+            flush()
+            fence, code = s[:3], []
+            i += 1
+            while i < len(lines) and not lines[i].strip().startswith(fence):
+                code.append(lines[i])
+                i += 1
+            out.append(("code", code))
+        elif not s:
+            flush()
+            if out and out[-1][0] not in ("blank", "h"):
+                out.append(("blank",))
+        elif m := re.match(r"^(#{1,6})\s+(.*?)\s*#*$", s):
+            flush()
+            out.append(("h", len(m[1]), inline(m[2])))
+        elif re.match(r"^([-*_])(\s*\1){2,}$", s):
+            flush()
+            out.append(("hr",))
+        elif s.startswith(">"):
+            flush()
+            out.append(("quote", inline(s.lstrip(">").strip())))
+        elif m := re.match(r"^(\s*)([-*+]|\d+[.)])\s+(\[[ xX]\]\s+)?(.*)$", line):
+            flush()
+            depth = len(m[1].expandtabs(4)) // 2
+            box = m[3] or ""
+            marker = ("[x] " if box.strip().lower() == "[x]" else "[ ] ") if box else \
+                (m[2] + " " if m[2][0].isdigit() else "- ")
+            out.append(("li", "  " * depth + marker, inline(m[4])))
+        elif para == [] and out and out[-1][0] == "li" and line.startswith("  "):
+            kind, marker, text = out[-1]
+            out[-1] = (kind, marker, text + " " + inline(s))
+        else:
+            para.append(line)
+        i += 1
+    flush()
+    return out
+
+
+# ------------------------------------------------------------------ thermal
+
+WIDTH = 32  # characters per line at normal size on 58mm paper
+DIVIDER = "-" * WIDTH
+
+# CP850 has no dashes, curly quotes or ellipsis; encoding would print `?`.
+CP850_GAPS = [
+    ("—–‒―", "-"), ("’‘‚", "'"), ("“”„", '"'), ("   ", " "),
+]
+
+
+def to_cp850(text: str) -> bytes:
+    for chars, repl in CP850_GAPS:
+        text = re.sub(f"[{chars}]", repl, text)
+    return text.replace("…", "...").encode("cp850", errors="replace")
+
+
+def wrap(text: str, width: int) -> list[str]:
+    lines: list[str] = []
+    current = ""
+    for word in text.split():
+        while len(word) > width:
+            if current:
+                lines.append(current)
+                current = ""
+            lines.append(word[: width - 1] + "-")
+            word = word[width - 1:]
+        if not current:
+            current = word
+        elif len(current) + 1 + len(word) <= width:
+            current += " " + word
+        else:
+            lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    return lines or [""]
+
+
+ESC, GS = b"\x1b", b"\x1d"
+INIT = ESC + b"@" + ESC + b"t\x02"  # code table 2 = CP850
+LEFT, CENTER = ESC + b"a\x00", ESC + b"a\x01"
+BOLD, PLAIN = ESC + b"E\x01", ESC + b"E\x00"
+
+
+def size(w: int, h: int) -> bytes:
+    return GS + b"!" + bytes([((w - 1) << 4) | (h - 1)])
+
+
+def escpos(job: dict) -> bytes:
+    out = bytearray(INIT)
+
+    def text(line: str = ""):
+        out.extend(to_cp850(line) + b"\n")
+
+    for b in blocks(job["body"]):
+        kind = b[0]
+        if kind == "h" and b[1] == 1:
+            out.extend(CENTER + size(2, 2) + BOLD)
+            for line in wrap(b[2], WIDTH // 2):
+                text(line)
+            out.extend(size(1, 1) + PLAIN + LEFT)
+            text(DIVIDER)
+            text()
+        elif kind == "h" and b[1] == 2:
+            out.extend(size(1, 2) + BOLD)
+            for line in wrap(b[2], WIDTH):
+                text(line)
+            out.extend(size(1, 1) + PLAIN)
+            text()
+        elif kind == "h":
+            out.extend(BOLD)
+            for line in wrap(b[2], WIDTH):
+                text(line)
+            out.extend(PLAIN)
+        elif kind == "p":
+            for line in wrap(b[1], WIDTH):
+                text(line)
+        elif kind == "li":
+            marker, body = b[1], b[2]
+            first, *rest = wrap(body, WIDTH - len(marker))
+            text(marker + first)
+            for line in rest:
+                text(" " * len(marker) + line)
+        elif kind == "quote":
+            for line in wrap(b[1], WIDTH - 2):
+                text("> " + line)
+        elif kind == "code":
+            for line in b[1]:
+                text(line)
+        elif kind == "hr":
+            text(DIVIDER)
+        elif kind == "blank":
+            text()
+    out.extend(b"\n" * 4)  # past the tear bar
+    return bytes(out)
+
+
+# ----------------------------------------------------------------------- A4
+
+
+def meta(job: dict) -> str:
+    try:
+        when = dt.datetime.fromisoformat(job["queued"].replace("Z", "+00:00")).astimezone(TZ)
+    except ValueError:
+        return job["source"]
+    months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
+              "agosto", "setembro", "outubro", "novembro", "dezembro"]
+    return f"{job['source']} · {when.day} de {months[when.month - 1]} de {when.year}"
+
+
+def typeset(job: dict, workdir: Path) -> Path:
+    """typst's read() cannot leave the compilation root, so the layout is
+    copied next to the body."""
+    shutil.copy(LAYOUT, workdir / "note.typ")
+    (workdir / "body.md").write_text(job["body"], encoding="utf-8")
+    pdf = workdir / "note.pdf"
+    subprocess.run(
+        ["typst", "compile", str(workdir / "note.typ"), str(pdf),
+         "--input", f"title={job['title']}", "--input", f"meta={meta(job)}",
+         "--input", "body=body.md"],
+        check=True, capture_output=True, text=True,
+    )
+    return pdf
+
+
+# --------------------------------------------------------------------- main
+
+
+def lp(args: list[str], data: bytes | None = None) -> None:
+    subprocess.run(["lp", *args], input=data, check=True, capture_output=True)
+
+
+def submit(job: dict, dry: Path | None, stem: str) -> None:
+    if job["target"] == "a4":
+        with tempfile.TemporaryDirectory(prefix="print-notes-") as tmp:
+            pdf = typeset(job, Path(tmp))
+            if dry:
+                shutil.copy(pdf, dry / f"{stem}.pdf")
+                return
+            opts = [a for o in A4_OPTIONS for a in ("-o", o)]
+            lp(["-d", A4_QUEUE, "-t", job["title"], *opts, str(pdf)])
+    else:
+        data = escpos(job)
+        if dry:
+            (dry / f"{stem}.escpos").write_bytes(data)
+            return
+        lp(["-d", THERMAL_QUEUE, "-t", job["title"], "-o", "raw", "-"], data)
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--dry-run", action="store_true", help="render into ./print-notes-dry-run/, print nothing")
+    args = p.parse_args()
+
+    dry = None
+    if args.dry_run:
+        dry = Path("print-notes-dry-run")
+        dry.mkdir(exist_ok=True)
+
+    # Filenames are unix timestamps: numeric order, not lexical.
+    pages = sorted(OUTBOX.glob("*.md"), key=lambda f: int(f.stem) if f.stem.isdigit() else 0)
+    failures = 0
+    for page in pages:
+        job = parse_job(page.read_text(encoding="utf-8"), page.stem)
+        try:
+            submit(job, dry, page.stem)
+        except (subprocess.CalledProcessError, OSError) as e:
+            detail = getattr(e, "stderr", "") or e
+            if isinstance(detail, bytes):
+                detail = detail.decode(errors="replace")
+            print(f"{page.name}: {job['target']} failed: {str(detail).strip()}", file=sys.stderr)
+            if not dry:
+                FAILED.mkdir(parents=True, exist_ok=True)
+                page.rename(FAILED / page.name)
+            failures += 1
+            continue
+        print(f"{page.name}: {job['source']} -> {job['target']}")
+        if not dry:
+            page.unlink()
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

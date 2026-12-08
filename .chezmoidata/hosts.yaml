@@ -17,6 +17,7 @@
 #   samba      serves an SMB share of a `storage` mount to the LAN and tailnet
 #   daily-paper  prints the morning paper (CUPS queue + daily-paper.timer)
 #   print-server  shares the USB thermal printer as a raw CUPS queue on the LAN
+#   print-notes  prints what SilverBullet queues: thermal via print-server, A4 via daily-paper's queue
 #
 # `os` and `distro` are what a template reads instead of .chezmoi.os — chezmoi's
 # own value cannot be overridden, so simulate-host could not render another
@@ -137,7 +138,7 @@ hosts:
     endpoints: []
 
   pluto:
-    roles: [podman, server, edge, daily-paper]
+    roles: [podman, server, edge, daily-paper, print-notes]
     os: linux
     distro: debian
     user: arthur

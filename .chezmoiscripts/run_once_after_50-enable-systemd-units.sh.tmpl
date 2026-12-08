@@ -2,7 +2,7 @@
 {{- $roles := $me.roles -}}
 {{- $quadlets := index $me "quadlets" | default list -}}
 {{- $binaries := includeTemplate "has-binaries" . -}}
-{{ if or (has "minecraft" $roles) (has "podman" $roles) (has "sunshine" $roles) (has "emulation" $roles) (has "server" $roles) (has "agent" $roles) (has "daily-paper" $roles) $binaries -}}
+{{ if or (has "minecraft" $roles) (has "podman" $roles) (has "sunshine" $roles) (has "emulation" $roles) (has "server" $roles) (has "agent" $roles) (has "daily-paper" $roles) (has "print-notes" $roles) $binaries -}}
 #!/bin/bash
 set -euo pipefail
 
@@ -42,6 +42,10 @@ systemctl --user enable --now pdf2epub.path
 {{ end -}}
 {{ if has "daily-paper" $roles -}}
 systemctl --user enable --now daily-paper.timer
+{{ end -}}
+{{ if has "print-notes" $roles -}}
+# Like pdf2epub: the .path arms the drain, its .service is only triggered.
+systemctl --user enable --now print-notes.path
 {{ end -}}
 {{ if $binaries -}}
 systemctl --user enable --now check-binaries.timer

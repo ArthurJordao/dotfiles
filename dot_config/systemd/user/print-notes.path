@@ -1,0 +1,9 @@
+[Unit]
+Description=Print what SilverBullet queues in the print outbox
+
+[Path]
+DirectoryNotEmpty=%h/memory/personal/print/outbox
+MakeDirectory=yes
+
+[Install]
+WantedBy=default.target

@@ -160,6 +160,10 @@
               {
                 "const": "print-server",
                 "description": "Shares the USB thermal printer as a raw CUPS queue (`termica`) on the LAN."
+              },
+              {
+                "const": "print-notes",
+                "description": "Prints what SilverBullet queues in print/outbox: thermal through the print-server's queue, A4 through daily-paper's."
               }
             ]
           }
