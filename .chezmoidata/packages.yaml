@@ -44,6 +44,7 @@ packages:
     gui:
       - 1password
       - cups
+      - element-desktop
       - firefox
       - qbittorrent
       - ttf-firacode-nerd
