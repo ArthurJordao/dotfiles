@@ -49,6 +49,7 @@ packages:
       # AirPods battery, noise modes and ear detection; no iPhone<->PC handoff.
       - librepods
       - qbittorrent
+      - stremio
       - ttf-firacode-nerd
     minecraft:
       - jdk21-openjdk
