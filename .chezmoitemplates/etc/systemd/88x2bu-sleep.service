@@ -1,0 +1,16 @@
+[Unit]
+Description=Unload the 88x2bu Wi-Fi driver across suspend
+# Suspend never resumes with the driver loaded. Pulled in by
+# sleep.target.d/88x2bu.conf; stopped, and so reloaded, once sleep.target ends.
+Before=sleep.target
+StopWhenUnneeded=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/modprobe -r 88x2bu
+# A reload alone leaves wlan0 unavailable: the dongle needs a port reset, and
+# wpa_supplicant cannot reattach to the new interface until restarted.
+ExecStop=-/usr/bin/usbreset 2357:0115
+ExecStop=/usr/bin/modprobe 88x2bu
+ExecStop=/usr/bin/systemctl --no-block restart wpa_supplicant.service NetworkManager.service

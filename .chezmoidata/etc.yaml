@@ -80,6 +80,12 @@ etc:
            dest: /etc/systemd/system/mnt-x9pro.mount, mode: "644"}
         - {src: systemd/mnt-x9pro.automount,
            dest: /etc/systemd/system/mnt-x9pro.automount, mode: "644"}
+        # The wifi driver hangs suspend. Wired in by a drop-in, not `enable`:
+        # `enable --now` would unload the driver mid-apply.
+        - {src: systemd/88x2bu-sleep.service,
+           dest: /etc/systemd/system/88x2bu-sleep.service, mode: "644"}
+        - {src: systemd/sleep.target.d/88x2bu.conf,
+           dest: /etc/systemd/system/sleep.target.d/88x2bu.conf, mode: "644"}
       # The automount is the boot-started half; the .mount is pulled in on access.
       enable: [mnt-x9pro.automount]
     mercury:
