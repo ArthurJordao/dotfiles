@@ -48,7 +48,10 @@ packages:
       - firefox
       # AirPods battery, noise modes and ear detection; no iPhone<->PC handoff.
       - librepods
+      - nuvio-desktop-bin
       - qbittorrent
+      # Linux has only Rex's server and CLI so far; the native client is unreleased.
+      - rex-bin
       - stremio
       - ttf-firacode-nerd
     minecraft:
