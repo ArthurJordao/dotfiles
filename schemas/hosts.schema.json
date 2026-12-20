@@ -130,12 +130,12 @@
                 "description": "minecraft@ units, the backup timer, and the helper scripts."
               },
               {
-                "const": "sunshine",
-                "description": "Sunshine game-stream host: installs the package and enables the user unit it ships. Kept out of `units` on purpose so gaming-mode never stops it."
+                "const": "moonshine",
+                "description": "Moonshine game-stream host: installs the package, enables its system unit for the host's user, and keeps pairing closed. Each stream runs in its own headless compositor, so the desktop stays usable."
               },
               {
                 "const": "moonlight",
-                "description": "Moonlight client \u2014 streams from a `sunshine` host. Linux only; on macOS the cask is in the Brewfile, which is not role-gated."
+                "description": "Moonlight client \u2014 streams from a `moonshine` host. Linux only; on macOS the cask is in the Brewfile, which is not role-gated."
               },
               {
                 "const": "emulation",
@@ -202,7 +202,7 @@
         },
         "user": {
           "type": "string",
-          "description": "Login account on that machine. Required on every host, unmanaged ones included -- an unmanaged host is in this file to be reachable, and without this it gets no ~/.ssh/config Host block, which is the only thing it was declared for. Managed hosts additionally render it into absolute home paths: dot_config/sunshine/modify_apps.json.tmpl and dot_config/OliveTin/config.yaml.tmpl both do.",
+          "description": "Login account on that machine. Required on every host, unmanaged ones included -- an unmanaged host is in this file to be reachable, and without this it gets no ~/.ssh/config Host block, which is the only thing it was declared for. Managed hosts additionally render it into absolute home paths, as dot_config/OliveTin/config.yaml.tmpl does.",
           "pattern": "^[a-z_][a-z0-9_-]*$"
         },
         "ip": {

@@ -67,8 +67,7 @@ for unit in "${UNITS[@]}"; do
         continue
     fi
     active=$(systemctl --user is-active "$unit" 2>/dev/null)
-    # An alias reports is-enabled=alias, not enabled -- `sunshine` is one, for
-    # app-dev.lizardbyte.app.Sunshine. Ask the real unit about boot.
+    # An alias reports is-enabled=alias, not enabled. Ask the real unit about boot.
     real=$(systemctl --user show -p Id --value "$unit" 2>/dev/null)
     boot="boot"
     if [ ! -e "$GEN/default.target.wants/${real:-$unit}" ] &&

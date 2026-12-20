@@ -172,7 +172,7 @@ Caddy, CoreDNS, the Cloudflare Tunnel, `gaming-mode` and `~/.ssh/config` are all
 | List | Consumer | Contents |
 |---|---|---|
 | `quadlets` | which container files deploy | quadlet filename *prefixes*, matched `<prefix>*` |
-| `units` | `gaming-mode` | systemd user units, **without** `.service`, each as `{name, stop_for_gaming}` — `stop_for_gaming: false` keeps gaming mode from stopping it, which is how `olivetin`, `sunshine` and `blocky` stay up |
+| `units` | `gaming-mode` | systemd user units, **without** `.service`, each as `{name, stop_for_gaming}` — `stop_for_gaming: false` keeps gaming mode from stopping it, which is how `olivetin`, `herdr` and `blocky` stay up |
 | `endpoints` | Caddy, CoreDNS, cloudflared, `~/.ssh/config`, quadlet `PublishPort` | hostnames to serve and resolve |
 
 `~/.ssh/config` also reads the scalar `user`: one `Host` block per host, aliased by

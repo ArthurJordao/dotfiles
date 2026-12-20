@@ -21,11 +21,9 @@ dashboard:
     Infra:
       dash: {icon: "mdi:view-dashboard", label: OliveTin, description: Controls}
       home: {icon: "selfhst:glance", label: Glance, description: Overview}
-      # alt_status: glance's health check hits `/`, which is a legitimate
-      # non-2xx on both of these (coredns's status port has no root index,
-      # sunshine requires login) -- not the service being down.
+      # alt_status: glance's health check hits `/`, and coredns's status port
+      # has no root index -- a legitimate 404, not the service being down.
       dns: {icon: "selfhst:coredns", label: CoreDNS, description: Split-horizon DNS, alt_status: [404]}
-      sunshine: {icon: "selfhst:sunshine", label: Sunshine, description: Game streaming, alt_status: [401]}
 
     Notes:
       notes: {icon: "mdi:notebook-outline", label: SilverBullet, description: Notes}

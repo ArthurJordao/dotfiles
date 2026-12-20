@@ -30,6 +30,7 @@ packages:
       - herdr-bin
     dev:
       - github-cli
+      - lazygit
     edge:
       - cloudflared
       - coredns
@@ -81,8 +82,8 @@ packages:
     server:
       - olivetin-bin
       - podman
-    sunshine:
-      - sunshine
+    moonshine:
+      - moonshine-bin
   darwin:
     taps:
       - homebrew/cask-fonts

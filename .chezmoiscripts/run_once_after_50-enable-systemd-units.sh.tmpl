@@ -2,7 +2,7 @@
 {{- $roles := $me.roles -}}
 {{- $quadlets := index $me "quadlets" | default list -}}
 {{- $binaries := includeTemplate "has-binaries" . -}}
-{{ if or (has "minecraft" $roles) (has "podman" $roles) (has "sunshine" $roles) (has "emulation" $roles) (has "server" $roles) (has "agent" $roles) (has "daily-paper" $roles) (has "print-notes" $roles) $binaries -}}
+{{ if or (has "minecraft" $roles) (has "podman" $roles) (has "moonshine" $roles) (has "emulation" $roles) (has "server" $roles) (has "agent" $roles) (has "daily-paper" $roles) (has "print-notes" $roles) $binaries -}}
 #!/bin/bash
 set -euo pipefail
 
@@ -25,10 +25,18 @@ systemctl --user enable --now podman.socket
 {{ if has "minecraft" $roles -}}
 systemctl --user enable --now minecraft-backup.timer
 {{ end -}}
-{{ if has "sunshine" $roles -}}
-# Must be the real unit name: the Alias=sunshine.service symlink is only
-# created by enabling, so the short name doesn't resolve until after this runs.
-systemctl --user enable --now app-dev.lizardbyte.app.Sunshine.service
+{{ if has "moonshine" $roles -}}
+# Sunshine serves the same GameStream ports, so a leftover one must not start at boot.
+if systemctl --user cat app-dev.lizardbyte.app.Sunshine.service >/dev/null 2>&1; then
+    systemctl --user disable --now app-dev.lizardbyte.app.Sunshine.service
+fi
+# Lets a stream's game open its virtual gamepads when no desktop session holds
+# the seat; with one, logind's uaccess already grants them.
+if ! id -nG "$USER" | tr ' ' '\n' | grep -qx input; then
+    sudo usermod -aG input "$USER"
+fi
+# A system unit that runs as the user, not a user unit.
+sudo systemctl enable --now "moonshine@$USER.service"
 {{ end -}}
 {{ if has "emulation" $roles -}}
 systemctl --user enable --now syncthing.service

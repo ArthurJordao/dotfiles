@@ -398,12 +398,12 @@ will never exist; an endpoint with no quadlet is a 502. None of it errors. The o
 Each `units` entry is an object, `{name, stop_for_gaming}` — uniform on purpose,
 so no consumer branches on the entry's type. `stop_for_gaming: false` keeps a
 unit out of `gaming-mode`'s `CANDIDATES` while `check-live` still expects it
-active: `olivetin`, `sunshine` and `blocky`. Never read the flag with
+active: `olivetin`, `herdr` and `blocky`. Never read the flag with
 `| default` — sprig treats `false` as empty and flips it to `true`. `check-live`
 also resolves each name to its canonical unit `Id` before asking about boot,
-because an alias reports `is-enabled=alias`: `sunshine` is one, for
-`app-dev.lizardbyte.app.Sunshine`, and C3 accepts the short name only because
-the package is called `sunshine` too.
+because an alias reports `is-enabled=alias`. `units` holds **user** units only:
+`moonshine@<user>` is a system unit, so it is enabled by `50-enable-systemd-units`
+and listed nowhere here.
 
 They don't line up 1:1: `music` is one quadlet, three units, three endpoints; `teamspeak3` has no
 endpoint; `dns` is an endpoint with neither; `minecraft` is an endpoint whose units come from
@@ -424,8 +424,7 @@ and OAuth endpoints, since claude.ai calls from Anthropic's servers and cannot u
 `ddns: true` makes the `cloudflare-ddns` container keep that hostname's public A record on the
 current WAN IP. Independent of `public`, which routes a hostname through the tunnel instead.
 
-`served_by` names the non-container service listening on that port — `dns` → coredns, `sunshine` →
-the package. Without it, `check-consistency` requires one of that host's quadlets to publish the
+`served_by` names the non-container service listening on that port — `dns` → coredns. Without it, `check-consistency` requires one of that host's quadlets to publish the
 port, so the field is what separates "intentionally not a container" from "forgot the quadlet".
 C21 then requires the name to be a declared package *or* a declared binary: nothing installing it
 is how coredns and olivetin ran on pluto undeclared for a month.
@@ -698,15 +697,17 @@ What follows is only what the repo itself does.
   reports 143 and systemd marks the unit failed every time gaming mode stops it
   (`cloudflare-ddns` is one). Every section consults gaming-mode's state file, which is what
   separates "intentionally stopped" from drift.
-- **A config the owning app rewrites must be a `modify_` script, not a template.** Both sunshine
-  configs are: the web UI rewrites `sunshine.conf` and `apps.json` whole on every Save, so a plain
-  template would revert it and stay permanently dirty. `modify_apps.json.tmpl` owns the apps named
-  in `OWNED`, deletes those in `RETIRED`, and passes through anything added in the UI. **Match the
-  app's own writer byte for byte** or `chezmoi diff` is never quiet — sunshine's is nlohmann
-  `dump(4)`: 4 spaces, sorted keys, no trailing newline. Preserve identifiers the app assigns;
-  each app's `uuid` is how a client remembers it.
-- A sunshine prep-cmd runs **without a shell**, so `apps.json` needs absolute paths — no `~`, no
-  `$HOME`, and no systemd `%h`. The path is rendered from the host's `user`.
+- **A config the owning app rewrites must be a `modify_` script, not a template.** A plain
+  template would revert the app's own writes and stay permanently dirty. Own only the keys that
+  matter and pass the rest through; **match the app's own writer byte for byte** or `chezmoi diff`
+  is never quiet. `moonshine/modify_config.toml` owns one line; syncthing's is the large case.
+  With no target file a `modify_` script gets empty stdin, and empty output creates no file.
+- **Game streaming is Moonshine** (`moonshine` role), a *system* unit `moonshine@<user>` that runs
+  each stream in its own headless compositor, so the desktop stays usable during one. Its control
+  panel has **no password** and answers only on loopback, which is why it has no endpoint. Never
+  proxy it through Caddy: anyone who reaches it can add applications that run as the user.
+  Pairing is held closed by the `modify_` above, because `/submit-pin` on 47989 takes a PIN from
+  any address.
 - **The firewall is ufw, declared in `.chezmoidata/firewall.yaml` and applied only by
   `just firewall`** — never by an apply, because `ufw --force reset` leaves the box unprotected for
   the length of the script. It is **rebuilt whole, not patched**: ufw is first-match, so the data

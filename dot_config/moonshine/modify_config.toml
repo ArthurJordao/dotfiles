@@ -1,0 +1,15 @@
+#!/bin/sh
+# A `modify_` script: moonshine writes config.toml itself and its control panel
+# rewrites it on Save, so only [webserver] enable_pairing is owned here.
+#
+# Pairing stays closed: /pin and /submit-pin on 47989 take a PIN from any
+# address, so with it open anyone on the LAN can pair themselves. To pair a
+# device, set it to true, `sudo systemctl restart moonshine@$USER`, pair, then
+# `chezmoi apply` and restart again. Moonshine reads the file only at start.
+#
+# No file yet means no output, so moonshine writes its defaults on first start.
+exec awk '
+/^\[/ { section = $0 }
+section == "[webserver]" && /^enable_pairing = / { $0 = "enable_pairing = false" }
+{ print }
+'
