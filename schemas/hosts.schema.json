@@ -164,6 +164,10 @@
               {
                 "const": "print-notes",
                 "description": "Prints what SilverBullet queues in print/outbox: thermal through the print-server's queue, A4 through daily-paper's."
+              },
+              {
+                "const": "embedded",
+                "description": "Microcontroller development: build, flash and monitor boards with PlatformIO."
               }
             ]
           }

@@ -34,6 +34,12 @@ packages:
       - cloudflared
       - coredns
       - xcaddy-bin
+    # PlatformIO fetches each board's toolchain itself; the udev rules open the
+    # boards' serial ports to the user.
+    embedded:
+      - esptool
+      - platformio-core
+      - platformio-core-udev
     emulation:
       - syncthing
     gaming:

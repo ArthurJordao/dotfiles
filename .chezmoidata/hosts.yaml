@@ -18,6 +18,7 @@
 #   daily-paper  prints the morning paper (CUPS queue + daily-paper.timer)
 #   print-server  shares the USB thermal printer as a raw CUPS queue on the LAN
 #   print-notes  prints what SilverBullet queues: thermal via print-server, A4 via daily-paper's queue
+#   embedded   microcontroller development: build, flash and monitor (PlatformIO)
 #
 # `os` and `distro` are what a template reads instead of .chezmoi.os — chezmoi's
 # own value cannot be overridden, so simulate-host could not render another
@@ -60,7 +61,7 @@ hosts:
       tailscale: 100.84.63.99
 
   mars:
-    roles: [podman, gui, dev, agent, gaming, minecraft, sunshine, emulation, samba, print-server]
+    roles: [podman, gui, dev, agent, gaming, minecraft, sunshine, emulation, samba, print-server, embedded]
     os: linux
     distro: arch
     user: turisa
