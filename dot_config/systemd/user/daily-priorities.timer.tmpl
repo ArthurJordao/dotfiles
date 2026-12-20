@@ -1,0 +1,10 @@
+[Unit]
+Description=Print the day's priorities on the thermal printer every morning
+
+[Timer]
+OnCalendar=*-*-* {{ .daily_paper.slip_time }}:00 {{ .timezone }}
+# A list printed at noon after an outage is worse than none.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

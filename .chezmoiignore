@@ -42,6 +42,10 @@ Pictures/**
 .config/systemd/user/daily-paper.timer
 .local/scripts/daily-paper
 {{ end }}
+{{ if not (and (has "daily-paper" $roles) (has "print-notes" $roles)) }}
+.config/systemd/user/daily-priorities.service
+.config/systemd/user/daily-priorities.timer
+{{ end }}
 {{ if not (has "print-notes" $roles) }}
 .config/print-notes
 .config/print-notes/**

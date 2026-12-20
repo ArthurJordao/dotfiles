@@ -1,5 +1,5 @@
 [Unit]
-Description=Build and print the daily paper
+Description=Build the daily paper, and print it unless `print: false`
 Wants=network-online.target
 After=network-online.target
 

@@ -1,0 +1,6 @@
+[Unit]
+Description=Queue the day's priorities on the thermal printer
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/scripts/daily-paper --slip

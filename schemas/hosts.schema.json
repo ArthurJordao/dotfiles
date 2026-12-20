@@ -155,7 +155,7 @@
               },
               {
                 "const": "daily-paper",
-                "description": "Prints the morning paper: a CUPS queue for the printer and daily-paper.timer."
+                "description": "Builds the morning paper: a CUPS queue for the printer and daily-paper.timer. With print-notes, also daily-priorities.timer, a thermal slip of the same priorities."
               },
               {
                 "const": "print-server",

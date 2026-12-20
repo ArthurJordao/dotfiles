@@ -8,8 +8,12 @@ Standard library only.
     daily-paper --date 2026-12-24 --dry-run
     daily-paper --reprint            # print today's stored PDF again, no rebuild
     daily-paper --reprint --date 2026-12-05
+    daily-paper --slip               # queue today's priorities on the thermal printer
+    daily-paper --slip --dry-run     # print the slip's markdown to stdout instead
 
-Every issue is kept as <out-dir>/<date>.pdf.
+Every issue is kept as <out-dir>/<date>.pdf. `print: false` in the config
+builds it without sending it anywhere. The slip goes through print-notes'
+outbox, so it needs the print-notes role on the same host.
 
 Settings come from config.json (rendered from .chezmoidata/daily_paper.yaml);
 the typst layout is paper.typ beside it. A source that fails is named on the
@@ -40,6 +44,7 @@ CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / 
 OUT_DIR = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "daily-paper"
 HN_API = "https://hacker-news.firebaseio.com/v0"
 TIMEOUT = 15.0
+OUTBOX = Path.home() / "memory/personal/print/outbox"
 UA = "daily-paper/1.0 (+https://github.com/ArthurJordao/dotfiles)"
 
 
@@ -467,6 +472,36 @@ def print_pdf(pdf: Path, printer: dict) -> None:
     subprocess.run(cmd, check=True)
 
 
+# ----------------------------------------------------------------------- Slip
+
+def slip_markdown(day: dt.date, priorities: list[str], agenda: list[dict] | None, problem: str | None) -> str:
+    """Markdown for print-notes' thermal renderer: 32 columns, so no tables."""
+    lines = ["# Priorities", "", f"{day.strftime('%A')}, {day.day} {day.strftime('%B')}", ""]
+    if agenda:
+        lines += ["## Agenda", ""]
+        lines += [f"- {a['time']} {a['title']}" if a["time"] else f"- {a['title']}" for a in agenda]
+        lines.append("")
+    if priorities:
+        if agenda:
+            lines += ["## Today", ""]
+        lines += [f"- [ ] {p}" for p in priorities]
+    else:
+        lines.append(problem or "Nothing on the list today.")
+    return "\n".join(lines) + "\n"
+
+
+def queue_slip(day: dt.date, body: str, now: dt.datetime) -> Path:
+    """Written beside the outbox and renamed in, so print-notes.path never sees
+    a half-written page."""
+    header = f"---\nsource: Priorities {day.isoformat()}\ntarget: thermal\nqueued: {now.isoformat()}\n---\n"
+    OUTBOX.mkdir(parents=True, exist_ok=True)
+    dest = OUTBOX / f"{int(now.timestamp())}.md"
+    tmp = OUTBOX.parent / f".{dest.name}.tmp"
+    tmp.write_text(header + body, encoding="utf-8")
+    tmp.rename(dest)
+    return dest
+
+
 # ----------------------------------------------------------------------- Main
 
 def main() -> None:
@@ -477,6 +512,7 @@ def main() -> None:
     p.add_argument("--hn-json", help="read HN stories from this JSON file instead of the API (testing)")
     p.add_argument("--dry-run", action="store_true", help="build the PDF but don't print")
     p.add_argument("--reprint", action="store_true", help="print the stored PDF for the date; never rebuilds")
+    p.add_argument("--slip", action="store_true", help="queue the day's priorities on the thermal printer; no paper")
     args = p.parse_args()
 
     config = Path(args.config).expanduser()
@@ -486,6 +522,15 @@ def main() -> None:
     day = dt.date.fromisoformat(args.date) if args.date else now.date()
     out = Path(args.out_dir).expanduser()
     pdf = out / f"{day.isoformat()}.pdf"
+
+    if args.slip:
+        priorities, agenda, problem = load_priorities(cfg.get("priorities", {}), day, tz)
+        body = slip_markdown(day, priorities, agenda, problem)
+        if args.dry_run:
+            sys.stdout.write(body)
+            return
+        print(f"queued {queue_slip(day, body, now)}")
+        return
 
     if args.reprint:
         if not pdf.exists():
@@ -548,8 +593,8 @@ def main() -> None:
     print(f"built {pdf}")
     if failed or hn_problem:
         print(f"didn't answer: {', '.join(failed + (['Hacker News'] if hn_problem else []))}")
-    if args.dry_run:
-        print("dry run: not printing")
+    if args.dry_run or not cfg.get("print", True):
+        print("not printing" + (" (dry run)" if args.dry_run else " (print: false)"))
         return
     print_pdf(pdf, cfg["printer"])
     print("sent to printer")

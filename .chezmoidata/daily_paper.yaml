@@ -23,6 +23,11 @@ daily_paper:
   place: Florianópolis
   first_issue: "2026-12-02"
   time: "06:30"
+  # false builds the PDF each morning without sending it to `printer`.
+  print: false
+  # `daily-paper --slip`: the same priorities and agenda on the thermal
+  # printer, through print-notes' outbox. Needs the print-notes role too.
+  slip_time: "06:30"
 
   printer:
     queue: epson

@@ -51,6 +51,9 @@ systemctl --user enable --now pdf2epub.path
 {{ if has "daily-paper" $roles -}}
 systemctl --user enable --now daily-paper.timer
 {{ end -}}
+{{ if and (has "daily-paper" $roles) (has "print-notes" $roles) -}}
+systemctl --user enable --now daily-priorities.timer
+{{ end -}}
 {{ if has "print-notes" $roles -}}
 # Like pdf2epub: the .path arms the drain, its .service is only triggered.
 systemctl --user enable --now print-notes.path

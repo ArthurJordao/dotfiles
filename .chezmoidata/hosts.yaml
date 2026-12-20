@@ -15,7 +15,7 @@
 #   arkos      ArkOS handheld: different frontend and ROM layout from EmuDeck
 #   edge       Caddy, CoreDNS, cloudflared, /etc deploy
 #   samba      serves an SMB share of a `storage` mount to the LAN and tailnet
-#   daily-paper  prints the morning paper (CUPS queue + daily-paper.timer)
+#   daily-paper  builds the morning paper (CUPS queue + daily-paper.timer); with print-notes, a thermal priorities slip
 #   print-server  shares the USB thermal printer as a raw CUPS queue on the LAN
 #   print-notes  prints what SilverBullet queues: thermal via print-server, A4 via daily-paper's queue
 #   embedded   microcontroller development: build, flash and monitor (PlatformIO)
