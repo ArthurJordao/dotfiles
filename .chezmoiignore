@@ -57,6 +57,9 @@ Pictures/**
 .config/systemd/user/herdr.service
 .config/herdr/telegram.env
 {{ end }}
+{{ if not (and (has "agent" $roles) (has "podman" $roles)) }}
+.local/scripts/hermes
+{{ end }}
 {{ if not (has "minecraft" $roles) }}
 .config/systemd/user/minecraft@.service
 .config/systemd/user/minecraft-backup.service

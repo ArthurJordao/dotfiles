@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# hermes [args] -- Hermes Agent in a throwaway rootless container.
+# hermes webapp -- web UI from a persistent one; `podman stop hermes-web` ends it.
+#
+# State (config, .env, sessions, memories) lives in ~/.hermes, which the image
+# mounts at /opt/data. The current directory is mounted at /workspace.
+# keep-id maps this user onto the image's `hermes` user (uid 10000), so files in
+# ~/.hermes stay ours. It also starts the init as that uid; --user 0:0 undoes
+# that, since the init needs root for config migration and drops to hermes itself.
+set -euo pipefail
+
+IMAGE=docker.io/nousresearch/hermes-agent:latest
+DATA=${HERMES_DATA:-$HOME/.hermes}
+
+command -v podman >/dev/null || { echo "hermes: podman not installed" >&2; exit 1; }
+if [ "$PWD" = "$HOME" ] || [ "$PWD" = / ]; then
+    echo "hermes: refusing to mount $PWD as the workspace; cd into a project" >&2
+    exit 1
+fi
+mkdir -p "$DATA"
+
+# `hermes webapp` needs a gateway that outlives the command, so it gets its own
+# container: web UI on loopback only, workspace = the directory it started in.
+# Not --network host: that would hand the agent every loopback-only service here,
+# moonshine's passwordless panel included. --host-lo-to-ns-lo lets the published
+# port reach the webapp's own loopback bind, which is what keeps it password-free.
+if [ "${1:-}" = webapp ]; then
+    shift
+    if ! podman container exists hermes-web; then
+        podman run -d --rm --name hermes-web \
+            --pull=newer \
+            --userns=keep-id:uid=10000,gid=10000 \
+            --user 0:0 \
+            --network pasta:--host-lo-to-ns-lo \
+            -p 127.0.0.1:9120:9120 \
+            -v "$DATA":/opt/data \
+            -v "$PWD":/workspace \
+            -w /workspace \
+            "$IMAGE" gateway run >/dev/null
+        for _ in $(seq 30); do
+            grep -q 'legacy-services successfully started' < <(podman logs hermes-web 2>&1) && break
+            sleep 1
+        done
+    fi
+    out=$(podman exec -u hermes -e HOME=/opt/data hermes-web hermes webapp --no-open "$@")
+    printf '%s\n' "$out"
+    url=$(grep -o 'http://127[^ ]*/launch#ticket=[^ ]*' <<<"$out" || true)
+    if [ -n "$url" ] && command -v xdg-open >/dev/null; then
+        xdg-open "$url" >/dev/null 2>&1 &
+    fi
+    exit 0
+fi
+
+tty=()
+[ -t 0 ] && [ -t 1 ] && tty=(-it)
+
+# --init keeps the image's s6 tree off, which would otherwise start a second
+# gateway on the same data whenever hermes-web is (or was last left) running.
+exec podman run --rm --init "${tty[@]}" \
+    --pull=newer \
+    --userns=keep-id:uid=10000,gid=10000 \
+    --user 0:0 \
+    -v "$DATA":/opt/data \
+    -v "$PWD":/workspace \
+    -w /workspace \
+    "$IMAGE" "$@"
