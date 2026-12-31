@@ -31,6 +31,7 @@ packages:
     dev:
       - github-cli
       - lazygit
+      - npm
       # uvx runs Python MCP servers (garmin) straight from git.
       - uv
     edge:
