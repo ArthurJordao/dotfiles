@@ -110,6 +110,10 @@
                 "description": "Graphical session configs."
               },
               {
+                "const": "hyprland",
+                "description": "Hyprland session beside the installed desktop: compositor, bar, launcher, notifications, lock."
+              },
+              {
                 "const": "dev",
                 "description": "A host commits are authored on: imports the GPG signing key and switches the source-dir remote to SSH. Both need credentials no other host should carry."
               },

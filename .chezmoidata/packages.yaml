@@ -61,6 +61,17 @@ packages:
       - rex-bin
       - stremio
       - ttf-firacode-nerd
+    hyprland:
+      - fuzzel
+      - hyprland
+      - hyprlock
+      - hyprpolkitagent
+      - hyprshot
+      - mako
+      - pavucontrol
+      - playerctl
+      - waybar
+      - xdg-desktop-portal-hyprland
     minecraft:
       - jdk21-openjdk
       - jdk25-openjdk

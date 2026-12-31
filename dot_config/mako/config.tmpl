@@ -1,0 +1,10 @@
+{{- $p := index .palettes (index .theme .theme.active).palette -}}
+font=FiraCode Nerd Font 11
+background-color={{ $p.base00 }}
+text-color={{ $p.base05 }}
+border-color={{ $p.base0D }}
+default-timeout=6000
+
+[urgency=critical]
+border-color={{ $p.base08 }}
+default-timeout=0

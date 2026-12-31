@@ -1,0 +1,31 @@
+{{- $p := index .palettes (index .theme .theme.active).palette -}}
+background {
+    monitor =
+    color = rgb({{ trimPrefix "#" $p.base01 }})
+}
+
+input-field {
+    monitor =
+    size = 20%, 5%
+    outline_thickness = 2
+    inner_color = rgb({{ trimPrefix "#" $p.base00 }})
+    outer_color = rgb({{ trimPrefix "#" $p.base0D }})
+    check_color = rgb({{ trimPrefix "#" $p.base0A }})
+    fail_color = rgb({{ trimPrefix "#" $p.base08 }})
+    font_color = rgb({{ trimPrefix "#" $p.base05 }})
+    fade_on_empty = false
+    placeholder_text = $LAYOUT
+    position = 0, -20
+    halign = center
+    valign = center
+}
+
+label {
+    monitor =
+    text = $TIME
+    font_size = 90
+    color = rgb({{ trimPrefix "#" $p.base05 }})
+    position = 0, 150
+    halign = center
+    valign = center
+}

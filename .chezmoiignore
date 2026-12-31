@@ -79,6 +79,18 @@ minecraft/**
 {{ if not (has "gaming" $roles) }}
 .local/scripts/gaming-mode
 {{ end }}
+{{ if not (has "hyprland" $roles) }}
+.config/hypr
+.config/hypr/**
+.config/waybar
+.config/waybar/**
+.config/fuzzel
+.config/fuzzel/**
+.config/mako
+.config/mako/**
+.local/share/dbus-1
+.local/share/dbus-1/**
+{{ end }}
 {{ if not (has "podman" $roles) }}
 .local/scripts/check-live
 {{ end }}

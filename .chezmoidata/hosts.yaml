@@ -4,6 +4,7 @@
 #   server     long-lived hosted services
 #   podman     rootless podman quadlets
 #   gui        graphical session
+#   hyprland   Hyprland session beside the installed desktop: compositor, bar, launcher, lock
 #   dev        a host commits are authored on: signing key + SSH push remote
 #   agent      Claude Code remote-control server, reachable from the phone
 #   work       the work laptop: employer API keys and JVM tooling (sdkman)
@@ -61,7 +62,7 @@ hosts:
       tailscale: 100.84.63.99
 
   mars:
-    roles: [podman, gui, dev, agent, gaming, minecraft, moonshine, emulation, samba, print-server, embedded]
+    roles: [podman, gui, hyprland, dev, agent, gaming, minecraft, moonshine, emulation, samba, print-server, embedded]
     os: linux
     distro: arch
     user: turisa

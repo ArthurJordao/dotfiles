@@ -1,0 +1,5 @@
+# mako's package claims this name too and could take it from Plasma. The user
+# directory outranks both; Hyprland starts mako itself.
+[D-BUS Service]
+Name=org.freedesktop.Notifications
+Exec=/usr/bin/plasma_waitforname org.freedesktop.Notifications
