@@ -1,0 +1,12 @@
+{{- $t := index .theme .theme.active -}}
+{
+  "telemetry": {"system_info": false},
+  "input_server": {"enabled": false},
+  "pop_to_root_on_close": true,
+  "launcher_window": {"opacity": 1},
+  "providers": {"calculator": {"preferences": {"backend": "qalculate"}}},
+  "theme": {
+    "light": {"name": "{{ $t.palette }}"},
+    "dark": {"name": "{{ $t.palette }}"}
+  }
+}

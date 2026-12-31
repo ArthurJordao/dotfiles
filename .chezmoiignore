@@ -84,8 +84,8 @@ minecraft/**
 .config/hypr/**
 .config/waybar
 .config/waybar/**
-.config/fuzzel
-.config/fuzzel/**
+.config/vicinae
+.config/vicinae/**
 .config/mako
 .config/mako/**
 .local/share/dbus-1
