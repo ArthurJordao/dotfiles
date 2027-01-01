@@ -44,6 +44,8 @@ packages:
       - esptool
       - platformio-core
       - platformio-core-udev
+      # Pulls in the ARM/AVR toolchains, dfu-util and its own udev rules.
+      - qmk
     emulation:
       - syncthing
     gaming:
