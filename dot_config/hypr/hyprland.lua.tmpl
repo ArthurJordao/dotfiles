@@ -29,6 +29,8 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("waybar")
 	hl.exec_cmd("mako")
 	hl.exec_cmd("hypridle")
+	hl.exec_cmd("hyprsunset")
+	hl.exec_cmd("swayosd-server")
 	hl.exec_cmd("swaybg -m fill -i ~/Pictures/wallpaper.png")
 	hl.exec_cmd("vicinae server")
 	hl.exec_cmd("/usr/lib/hyprpolkitagent/hyprpolkitagent")
@@ -39,8 +41,8 @@ hl.env("XCURSOR_SIZE", "24")
 
 hl.config({
 	general = {
-		gaps_in = 0,
-		gaps_out = 0,
+		gaps_in = 4,
+		gaps_out = 8,
 		border_size = 2,
 		col = {
 			active_border = "rgb({{ trimPrefix "#" $p.base0D }})",
@@ -161,16 +163,18 @@ hl.bind(mod .. " + E", sh("dolphin"))
 hl.bind(mod .. " + C", hl.dsp.window.close())
 hl.bind(mod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind(mod .. " + CTRL + Q", sh("pidof hyprlock || hyprlock"))
-hl.bind(mod .. " + M", hl.dsp.exit())
+hl.bind(mod .. " + M", sh("~/.local/scripts/power-menu"))
 hl.bind("SHIFT + Print", sh('hyprshot -m output -o "$(xdg-user-dir PICTURES)/Screenshots"'))
 hl.bind("Print", sh('hyprshot -m region -o "$(xdg-user-dir PICTURES)/Screenshots"'))
+hl.bind(mod .. " + Print", sh('hyprshot -m region --raw | satty --filename - --copy-command wl-copy --output-filename "$(xdg-user-dir PICTURES)/Screenshots/%Y-%m-%d-%H%M%S_satty.png"'))
+hl.bind(mod .. " + SHIFT + C", sh("hyprpicker --autocopy"))
 hl.bind(mod .. " + ALT + K", sh("hyprctl switchxkblayout all next"))
 
 -- Media
 local held = { locked = true, repeating = true }
-hl.bind("XF86AudioRaiseVolume", sh("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), held)
-hl.bind("XF86AudioLowerVolume", sh("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), held)
-hl.bind("XF86AudioMute", sh("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
+hl.bind("XF86AudioRaiseVolume", sh("swayosd-client --output-volume raise"), held)
+hl.bind("XF86AudioLowerVolume", sh("swayosd-client --output-volume lower"), held)
+hl.bind("XF86AudioMute", sh("swayosd-client --output-volume mute-toggle"), { locked = true })
 hl.bind("XF86AudioPlay", sh("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioNext", sh("playerctl next"), { locked = true })
 hl.bind("XF86AudioPrev", sh("playerctl previous"), { locked = true })
@@ -185,6 +189,7 @@ for class, workspace in pairs(homes) do
 	hl.window_rule({ match = { class = "^" .. class .. "$" }, workspace = tostring(workspace) })
 end
 
+hl.window_rule({ match = { float = true }, border_color = "rgb({{ trimPrefix "#" $p.base09 }})" })
 hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
 hl.window_rule({
 	name = "fix-xwayland-drags",

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Lock comes first, so a stray Enter is harmless.
+set -euo pipefail
+
+choice=$(printf '%s\n' Lock "Log out" Suspend Restart "Shut down" |
+	vicinae dmenu --navigation-title Power --placeholder "Power" --no-section) || exit 0
+
+case "$choice" in
+Lock) loginctl lock-session ;;
+"Log out") hyprctl dispatch 'hl.dsp.exit()' ;;
+Suspend) systemctl suspend ;;
+Restart) systemctl reboot ;;
+"Shut down") systemctl poweroff ;;
+esac

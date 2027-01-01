@@ -68,14 +68,19 @@ packages:
       - hyprland
       - hypridle
       - hyprlock
+      - hyprpicker
       - hyprpolkitagent
       - hyprshot
+      - hyprsunset
       - mako
       - pavucontrol
       - playerctl
+      - satty
       - swaybg
+      - swayosd
       - vicinae-bin
       - waybar
+      - wl-clipboard
       - xdg-desktop-portal-hyprland
     minecraft:
       - jdk21-openjdk

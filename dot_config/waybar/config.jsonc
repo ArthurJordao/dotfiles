@@ -4,10 +4,11 @@
   "height": 28,
   "modules-left": ["hyprland/workspaces", "hyprland/submap"],
   "modules-center": ["hyprland/window"],
-  "modules-right": ["tray", "hyprland/language", "pulseaudio", "network", "clock"],
+  "modules-right": ["tray", "hyprland/language", "pulseaudio", "bluetooth", "network", "clock"],
   "hyprland/window": {"max-length": 80, "separate-outputs": true},
   "hyprland/language": {"format": "{short}"},
   "pulseaudio": {"format": "vol {volume}%", "format-muted": "muted", "on-click": "pavucontrol"},
+  "bluetooth": {"format": "bt", "format-disabled": "bt off", "format-off": "bt off", "format-connected": "bt {device_alias}", "on-click": "kcmshell6 kcm_bluetooth"},
   "network": {"format-ethernet": "eth", "format-wifi": "{essid}", "format-disconnected": "offline"},
   "clock": {"format": "{:%a %d %b  %H:%M}", "tooltip-format": "<tt>{calendar}</tt>"}
 }
