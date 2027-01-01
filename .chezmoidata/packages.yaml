@@ -66,12 +66,14 @@ packages:
       - ttf-firacode-nerd
     hyprland:
       - hyprland
+      - hypridle
       - hyprlock
       - hyprpolkitagent
       - hyprshot
       - mako
       - pavucontrol
       - playerctl
+      - swaybg
       - vicinae-bin
       - waybar
       - xdg-desktop-portal-hyprland

@@ -29,6 +29,8 @@ hl.on("hyprland.start", function()
 	-- Started here, not enabled as units, so a Plasma session never runs them.
 	hl.exec_cmd("waybar")
 	hl.exec_cmd("mako")
+	hl.exec_cmd("hypridle")
+	hl.exec_cmd("swaybg -m fill -i ~/Pictures/wallpaper.png")
 	hl.exec_cmd("vicinae server")
 	hl.exec_cmd("/usr/lib/hyprpolkitagent/hyprpolkitagent")
 	hl.exec_cmd("1password --silent")

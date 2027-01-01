@@ -22,8 +22,6 @@ tools/
 
 {{ if ne $me.os "darwin" }}
 Brewfile
-Pictures
-Pictures/**
 .config/aerospace
 .config/aerospace/**
 {{ end }}
@@ -78,6 +76,11 @@ minecraft/**
 {{ if not (has "gaming" $roles) }}
 .local/scripts/gaming-mode
 {{ end }}
+{{ if not (or (eq $me.os "darwin") (has "hyprland" $roles)) }}
+Pictures
+Pictures/**
+{{ end }}
+
 {{ if not (has "hyprland" $roles) }}
 .config/hypr
 .config/hypr/**
