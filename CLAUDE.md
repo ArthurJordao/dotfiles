@@ -909,7 +909,8 @@ tools/simulate-host mercury execute-template < dot_local/state/private_syncthing
 
 # Working in this repo
 
-- The user runs `chezmoi apply` themselves — don't run it for them.
+- Claude may run `chezmoi apply` after verifying a change. Apply only the changed targets
+  (`chezmoi apply <path> < /dev/null`), so unrelated pending changes and scripts do not run.
 - **Before answering about a host, a service or a past incident, query the `silverbullet` MCP** — this
   file does not know any of it. See "Where documentation goes" above for what lives where, and
   write new knowledge to the right one.
