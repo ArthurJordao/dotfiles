@@ -179,15 +179,8 @@ hl.bind("XF86AudioPlay", sh("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioNext", sh("playerctl next"), { locked = true })
 hl.bind("XF86AudioPrev", sh("playerctl previous"), { locked = true })
 
--- Where apps open
-local homes = {
-	["org\\.wezfurlong\\.wezterm"] = 1,
-	["firefox"] = 2,
-	["(io\\.element\\.Element|[Ee]lement)"] = 8,
-}
-for class, workspace in pairs(homes) do
-	hl.window_rule({ match = { class = "^" .. class .. "$" }, workspace = tostring(workspace) })
-end
+-- Chat lives on the secondary monitor; everything else opens where you are.
+hl.window_rule({ match = { class = "^(io\\.element\\.Element|[Ee]lement)$" }, workspace = "8" })
 
 hl.window_rule({ match = { float = true }, border_color = "rgb({{ trimPrefix "#" $p.base09 }})" })
 hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
