@@ -103,7 +103,7 @@ hosts:
     endpoints: []
 
   neptune:
-    roles: [gui, dev, work]
+    roles: [gui, dev]
     os: darwin
     user: arthurjordao
     ip:

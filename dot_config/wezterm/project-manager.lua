@@ -290,7 +290,7 @@ end
 function M.get_projects()
 	local projects = {}
 	local search_paths = {
-		os.getenv("HOME") .. "/dev/noredink",
+		os.getenv("HOME") .. "/dev/work",
 		os.getenv("HOME") .. "/dev/personal",
 	}
 
