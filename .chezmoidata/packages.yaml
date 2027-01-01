@@ -105,7 +105,6 @@ packages:
   darwin:
     taps:
       - homebrew/cask-fonts
-      - {name: nikitabobko/tap, trusted: true}
       - {name: noborus/tap, trusted: true}
       - {name: osx-cross/arm, trusted: true}
       - {name: osx-cross/avr, trusted: true}
@@ -216,7 +215,6 @@ packages:
       - {name: nikhil1raghav/tap/kindle-send, trusted: true}
     casks:
       - 1password
-      - aerospace
       - anki
       - claude
       - firefox

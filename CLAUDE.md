@@ -71,7 +71,7 @@ that is the actual reason a file isn't universal:
 
 | Axis | Mechanism | Use for |
 |---|---|---|
-| **OS** | `$me.os`, `$me.distro` | platform-only things: aerospace, Brewfile, `brew`/`paru`/`apt` |
+| **OS** | `$me.os`, `$me.distro` | platform-only things: Brewfile, `brew`/`paru`/`apt` |
 | **Role** | `has "edge" $roles` | purpose — vocabulary is listed in `.chezmoidata/hosts.yaml` |
 | **Placement** | `quadlets` list | podman quadlets — one instance in the fleet |
 

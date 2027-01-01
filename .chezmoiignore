@@ -22,8 +22,6 @@ tools/
 
 {{ if ne $me.os "darwin" }}
 Brewfile
-.config/aerospace
-.config/aerospace/**
 {{ end }}
 
 # Axis 2: role — gated by what the box is FOR.
