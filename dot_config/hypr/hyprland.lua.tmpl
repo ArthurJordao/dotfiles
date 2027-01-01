@@ -1,10 +1,9 @@
 {{- $p := index .palettes (index .theme .theme.active).palette -}}
--- Window management mirrors dot_config/aerospace/aerospace.toml: ALT manages
--- windows, SUPER does what Cmd did for the desktop. Validate with
--- `Hyprland --verify-config`; `hyprctl reload` applies.
+-- Binds follow /usr/share/hypr/hyprland.lua, except that J is focus (HJKL) and
+-- togglesplit is on slash. Validate with `Hyprland --verify-config`;
+-- `hyprctl reload` applies.
 
-local wm = "ALT"
-local app = "SUPER"
+local mod = "SUPER"
 local terminal = "wezterm"
 local main, secondary = "HDMI-A-1", "HDMI-A-2"
 
@@ -55,7 +54,7 @@ hl.config({
 		blur = { enabled = false },
 	},
 	dwindle = { preserve_split = true },
-	-- Groups stand in for AeroSpace's accordion.
+	-- Groups stack windows as tabs.
 	group = {
 		col = {
 			border_active = "rgb({{ trimPrefix "#" $p.base0E }})",
@@ -91,38 +90,49 @@ hl.config({
 hl.animation({ leaf = "global", enabled = true, speed = 2, bezier = "default" })
 
 -- Focus, move
-local directions = { H = "left", J = "down", K = "up", L = "right" }
+local directions = {
+	left = "left", down = "down", up = "up", right = "right",
+	H = "left", J = "down", K = "up", L = "right",
+}
 for key, dir in pairs(directions) do
-	hl.bind(wm .. " + " .. key, hl.dsp.focus({ direction = dir }))
-	hl.bind(wm .. " + SHIFT + " .. key, hl.dsp.window.move({ direction = dir, group_aware = true }))
+	hl.bind(mod .. " + " .. key, hl.dsp.focus({ direction = dir }))
+	hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ direction = dir, group_aware = true }))
 end
 
 -- Workspaces
 for i = 1, 10 do
 	local key = i % 10
-	hl.bind(wm .. " + " .. key, hl.dsp.focus({ workspace = i }))
-	hl.bind(wm .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i, follow = false }))
+	hl.bind(mod .. " + " .. key, hl.dsp.focus({ workspace = i }))
+	hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i, follow = false }))
 end
-hl.bind(wm .. " + TAB", hl.dsp.focus({ workspace = "previous" }))
-hl.bind(wm .. " + SHIFT + TAB", function()
+hl.bind(mod .. " + TAB", hl.dsp.focus({ workspace = "previous" }))
+hl.bind(mod .. " + SHIFT + TAB", function()
 	local current = hl.get_active_monitor()
 	local target = current and current.name == main and secondary or main
 	hl.dispatch(hl.dsp.workspace.move({ monitor = target }))
 end)
 
+hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
+hl.bind(mod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+
+-- Scratchpad
+hl.bind(mod .. " + S", hl.dsp.workspace.toggle_special("magic"))
+hl.bind(mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic", follow = false }))
+
 -- Layout
-hl.bind(wm .. " + slash", hl.dsp.layout("togglesplit"))
-hl.bind(wm .. " + comma", hl.dsp.group.toggle())
-hl.bind(wm .. " + SHIFT + minus", hl.dsp.window.resize({ x = -50, y = 0, relative = true }), { repeating = true })
-hl.bind(wm .. " + SHIFT + equal", hl.dsp.window.resize({ x = 50, y = 0, relative = true }), { repeating = true })
-hl.bind(app .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
-hl.bind(app .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mod .. " + P", hl.dsp.window.pseudo())
+hl.bind(mod .. " + slash", hl.dsp.layout("togglesplit"))
+hl.bind(mod .. " + comma", hl.dsp.group.toggle())
+hl.bind(mod .. " + SHIFT + minus", hl.dsp.window.resize({ x = -50, y = 0, relative = true }), { repeating = true })
+hl.bind(mod .. " + SHIFT + equal", hl.dsp.window.resize({ x = 50, y = 0, relative = true }), { repeating = true })
+hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 -- Service mode: one action, then back to normal.
-hl.bind(wm .. " + SHIFT + semicolon", hl.dsp.submap("service"))
+hl.bind(mod .. " + SHIFT + semicolon", hl.dsp.submap("service"))
 hl.define_submap("service", "reset", function()
 	hl.bind("Escape", hl.dsp.reload_config())
-	hl.bind("F", hl.dsp.window.float({ action = "toggle" }))
 	hl.bind("BackSpace", function()
 		local current = hl.get_active_window()
 		if not current or not current.workspace then
@@ -135,24 +145,26 @@ hl.define_submap("service", "reset", function()
 		end
 	end)
 	for key, dir in pairs(directions) do
-		hl.bind(wm .. " + SHIFT + " .. key, hl.dsp.window.move({ into_or_create_group = dir }))
+		hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ into_or_create_group = dir }))
 	end
 end)
 
 -- Desktop
-hl.bind(app .. " + Return", sh(terminal))
-hl.bind(app .. " + space", sh("vicinae toggle"))
-hl.bind(app .. " + V", sh("vicinae deeplink vicinae://launch/clipboard/history"))
-hl.bind(app .. " + SHIFT + space", sh("1password --quick-access"))
+hl.bind(mod .. " + Q", sh(terminal))
+hl.bind(mod .. " + Return", sh(terminal))
+hl.bind(mod .. " + R", sh("vicinae toggle"))
+hl.bind(mod .. " + space", sh("vicinae toggle"))
+hl.bind(mod .. " + SHIFT + V", sh("vicinae deeplink vicinae://launch/clipboard/history"))
+hl.bind(mod .. " + SHIFT + space", sh("1password --quick-access"))
 hl.bind("CTRL + SHIFT + space", sh("1password --quick-access"))
-hl.bind(app .. " + E", sh("dolphin"))
-hl.bind(app .. " + Q", hl.dsp.window.close())
-hl.bind(app .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
-hl.bind(app .. " + CTRL + Q", sh("pidof hyprlock || hyprlock"))
-hl.bind(app .. " + SHIFT + E", hl.dsp.exit())
-hl.bind(app .. " + SHIFT + 3", sh('hyprshot -m output -o "$(xdg-user-dir PICTURES)/Screenshots"'))
-hl.bind(app .. " + SHIFT + 4", sh('hyprshot -m region -o "$(xdg-user-dir PICTURES)/Screenshots"'))
-hl.bind(app .. " + ALT + K", sh("hyprctl switchxkblayout all next"))
+hl.bind(mod .. " + E", sh("dolphin"))
+hl.bind(mod .. " + C", hl.dsp.window.close())
+hl.bind(mod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
+hl.bind(mod .. " + CTRL + Q", sh("pidof hyprlock || hyprlock"))
+hl.bind(mod .. " + M", hl.dsp.exit())
+hl.bind("SHIFT + Print", sh('hyprshot -m output -o "$(xdg-user-dir PICTURES)/Screenshots"'))
+hl.bind("Print", sh('hyprshot -m region -o "$(xdg-user-dir PICTURES)/Screenshots"'))
+hl.bind(mod .. " + ALT + K", sh("hyprctl switchxkblayout all next"))
 
 -- Media
 local held = { locked = true, repeating = true }
