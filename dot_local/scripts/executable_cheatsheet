@@ -19,11 +19,13 @@ menu() {
 }
 
 show_image() {
-	exec mpv --no-config --really-quiet --no-osc --no-border --image-display-duration=inf \
+	# wlshm skips GPU setup, which is most of the startup time.
+	exec mpv --vo=wlshm --no-config --really-quiet --no-osc --no-border --image-display-duration=inf \
 		--autofit=90%x90% "--wayland-app-id=$app_id" "$1"
 }
 
-# Read from the running compositor. Binds sharing a description become one line.
+# Read from the running compositor, minus the media keys. Binds sharing a
+# description become one line.
 hyprland_binds() {
 	hyprctl binds -j | jq -r '
 		def mods: . as $m | [[64, "Super"], [4, "Ctrl"], [8, "Alt"], [1, "Shift"]]
@@ -33,8 +35,8 @@ hyprland_binds() {
 			left: "Left", right: "Right", up: "Up", down: "Down",
 			"mouse:272": "Left drag", "mouse:273": "Right drag",
 			mouse_up: "Scroll up", mouse_down: "Scroll down"
-		}[.] // ltrimstr("XF86Audio");
-		[.[] | select(.has_description)] | to_entries
+		}[.] // .;
+		[.[] | select(.has_description and (.key | startswith("XF86") | not))] | to_entries
 		| group_by([.value.submap, .value.modmask, .value.description])
 		| sort_by(.[0].key)[]
 		| .[0].value as $b
