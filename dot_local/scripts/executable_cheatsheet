@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Pick a cheat sheet, or open one by name: cheatsheet [keyboard|hyprland|<file stem>]
+# Pick a cheat sheet, or open one by name: cheatsheet [hyprland|<file stem>]
 # Any image or text file in ~/.local/share/cheatsheets is a sheet named after its stem.
+# The keyboard layout is one: building the QMK keymap writes it there.
 set -euo pipefail
 
 app_id=cheatsheet
@@ -20,23 +21,6 @@ menu() {
 show_image() {
 	exec mpv --no-config --really-quiet --no-osc --no-border --image-display-duration=inf \
 		--autofit=90%x90% "--wayland-app-id=$app_id" "$1"
-}
-
-# Redraws the image when the keymap is newer.
-keyboard() {
-	local keymap=~/dev/personal/qmk-firmware/keyboards/cantor/keymaps/ArthurJordao
-	local image source
-	image="$(xdg-user-dir PICTURES)/cantor-layout.png"
-
-	for source in keymap.json config.h rules.mk draw_layout.py; do
-		if [[ "$keymap/$source" -nt "$image" ]]; then
-			"$keymap/draw_layout.py" -o "$image" || notify-send "Cheat sheet" "Could not redraw the keyboard layout."
-			break
-		fi
-	done
-
-	[[ -f "$image" ]] || fail "No image at $image"
-	show_image "$image"
 }
 
 # Read from the running compositor. Binds sharing a description become one line.
@@ -73,17 +57,16 @@ files=("$sheets"/*)
 choice=${1:-}
 if [[ -z "$choice" ]]; then
 	choice=$({
-		printf '%s\n' "Keyboard layout" "Hyprland binds"
 		for f in "${files[@]}"; do
 			f=${f##*/}
 			printf '%s\n' "${f%.*}"
 		done
+		echo "Hyprland binds"
 	} | menu "Cheat sheets") || exit 0
 fi
 
 case "$choice" in
 "") ;;
-keyboard | "Keyboard layout") keyboard ;;
 hyprland | "Hyprland binds") hyprland_binds | menu "Hyprland binds" >/dev/null || true ;;
 *)
 	for f in "${files[@]}"; do
