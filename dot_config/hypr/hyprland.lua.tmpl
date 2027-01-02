@@ -164,6 +164,7 @@ hl.bind(mod .. " + C", hl.dsp.window.close())
 hl.bind(mod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
 hl.bind(mod .. " + CTRL + Q", sh("pidof hyprlock || hyprlock"))
 hl.bind(mod .. " + M", sh("~/.local/scripts/power-menu"))
+hl.bind(mod .. " + SHIFT + slash", sh("~/.local/scripts/keyboard-layout"))
 hl.bind("SHIFT + Print", sh('hyprshot -m output -o "$(xdg-user-dir PICTURES)/Screenshots"'))
 hl.bind("Print", sh('hyprshot -m region -o "$(xdg-user-dir PICTURES)/Screenshots"'))
 hl.bind(mod .. " + Print", sh('hyprshot -m region --raw | satty --filename - --copy-command wl-copy --output-filename "$(xdg-user-dir PICTURES)/Screenshots/%Y-%m-%d-%H%M%S_satty.png"'))
@@ -182,6 +183,7 @@ hl.bind("XF86AudioPrev", sh("playerctl previous"), { locked = true })
 -- Chat lives on the secondary monitor; everything else opens where you are.
 hl.window_rule({ match = { class = "^(io\\.element\\.Element|[Ee]lement)$" }, workspace = "8" })
 
+hl.window_rule({ match = { class = "^keyboard-layout$" }, float = true, center = true })
 hl.window_rule({ match = { float = true }, border_color = "rgb({{ trimPrefix "#" $p.base09 }})" })
 hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
 hl.window_rule({

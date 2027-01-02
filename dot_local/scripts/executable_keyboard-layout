@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Toggle the Cantor layout cheat sheet, redrawing it when the keymap is newer.
+set -euo pipefail
+
+app_id=keyboard-layout
+pkill -f -- "--wayland-app-id=$app_id" && exit 0
+
+keymap=~/dev/personal/qmk-firmware/keyboards/cantor/keymaps/ArthurJordao
+image="$(xdg-user-dir PICTURES)/cantor-layout.png"
+
+for source in keymap.json config.h rules.mk draw_layout.py; do
+	if [[ "$keymap/$source" -nt "$image" ]]; then
+		"$keymap/draw_layout.py" -o "$image" || notify-send "Keyboard layout" "Could not redraw the image."
+		break
+	fi
+done
+
+if [[ ! -f "$image" ]]; then
+	notify-send "Keyboard layout" "No image at $image"
+	exit 1
+fi
+
+# wlshm skips GPU setup, which is most of the startup time.
+exec mpv --vo=wlshm --no-config --really-quiet --no-osc --no-border --image-display-duration=inf \
+	--autofit=90%x90% "--wayland-app-id=$app_id" "$image"

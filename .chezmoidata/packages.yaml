@@ -73,6 +73,7 @@ packages:
       - hyprshot
       - hyprsunset
       - mako
+      - mpv
       - pavucontrol
       - playerctl
       - satty
