@@ -11,6 +11,15 @@ local function sh(cmd)
 	return hl.dsp.exec_cmd(cmd)
 end
 
+-- Every bind is described: the cheatsheet script lists them from `hyprctl binds`.
+local function bind(keys, description, dispatcher, opts)
+	local all = { description = description }
+	for k, v in pairs(opts or {}) do
+		all[k] = v
+	end
+	hl.bind(keys, dispatcher, all)
+end
+
 -- Monitors
 hl.monitor({ output = secondary, mode = "1920x1080@60", position = "0x0", scale = 1 })
 hl.monitor({ output = main, mode = "1920x1080@144", position = "1920x0", scale = 1 })
@@ -93,49 +102,50 @@ hl.animation({ leaf = "global", enabled = true, speed = 2, bezier = "default" })
 
 -- Focus, move
 local directions = {
-	left = "left", down = "down", up = "up", right = "right",
-	H = "left", J = "down", K = "up", L = "right",
+	{ "H", "left" }, { "J", "down" }, { "K", "up" }, { "L", "right" },
+	{ "left", "left" }, { "down", "down" }, { "up", "up" }, { "right", "right" },
 }
-for key, dir in pairs(directions) do
-	hl.bind(mod .. " + " .. key, hl.dsp.focus({ direction = dir }))
-	hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ direction = dir, group_aware = true }))
+for _, d in ipairs(directions) do
+	local key, dir = d[1], d[2]
+	bind(mod .. " + " .. key, "Focus " .. dir, hl.dsp.focus({ direction = dir }))
+	bind(mod .. " + SHIFT + " .. key, "Move window " .. dir, hl.dsp.window.move({ direction = dir, group_aware = true }))
 end
 
 -- Workspaces
 for i = 1, 10 do
 	local key = i % 10
-	hl.bind(mod .. " + " .. key, hl.dsp.focus({ workspace = i }))
-	hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i, follow = false }))
+	bind(mod .. " + " .. key, "Go to workspace", hl.dsp.focus({ workspace = i }))
+	bind(mod .. " + SHIFT + " .. key, "Send window to workspace", hl.dsp.window.move({ workspace = i, follow = false }))
 end
-hl.bind(mod .. " + TAB", hl.dsp.focus({ workspace = "previous" }))
-hl.bind(mod .. " + SHIFT + TAB", function()
+bind(mod .. " + TAB", "Previous workspace", hl.dsp.focus({ workspace = "previous" }))
+bind(mod .. " + SHIFT + TAB", "Move workspace to the other monitor", function()
 	local current = hl.get_active_monitor()
 	local target = current and current.name == main and secondary or main
 	hl.dispatch(hl.dsp.workspace.move({ monitor = target }))
 end)
 
-hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+bind(mod .. " + mouse_down", "Next workspace", hl.dsp.focus({ workspace = "e+1" }))
+bind(mod .. " + mouse_up", "Previous workspace in order", hl.dsp.focus({ workspace = "e-1" }))
 
 -- Scratchpad
-hl.bind(mod .. " + S", hl.dsp.workspace.toggle_special("magic"))
-hl.bind(mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic", follow = false }))
+bind(mod .. " + S", "Toggle scratchpad", hl.dsp.workspace.toggle_special("magic"))
+bind(mod .. " + SHIFT + S", "Send window to scratchpad", hl.dsp.window.move({ workspace = "special:magic", follow = false }))
 
 -- Layout
-hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mod .. " + P", hl.dsp.window.pseudo())
-hl.bind(mod .. " + slash", hl.dsp.layout("togglesplit"))
-hl.bind(mod .. " + comma", hl.dsp.group.toggle())
-hl.bind(mod .. " + SHIFT + minus", hl.dsp.window.resize({ x = -50, y = 0, relative = true }), { repeating = true })
-hl.bind(mod .. " + SHIFT + equal", hl.dsp.window.resize({ x = 50, y = 0, relative = true }), { repeating = true })
-hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
-hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+bind(mod .. " + V", "Toggle floating", hl.dsp.window.float({ action = "toggle" }))
+bind(mod .. " + P", "Toggle pseudotiling", hl.dsp.window.pseudo())
+bind(mod .. " + slash", "Toggle split direction", hl.dsp.layout("togglesplit"))
+bind(mod .. " + comma", "Toggle tabbed group", hl.dsp.group.toggle())
+bind(mod .. " + SHIFT + minus", "Narrower window", hl.dsp.window.resize({ x = -50, y = 0, relative = true }), { repeating = true })
+bind(mod .. " + SHIFT + equal", "Wider window", hl.dsp.window.resize({ x = 50, y = 0, relative = true }), { repeating = true })
+bind(mod .. " + mouse:272", "Move window with the mouse", hl.dsp.window.drag(), { mouse = true })
+bind(mod .. " + mouse:273", "Resize window with the mouse", hl.dsp.window.resize(), { mouse = true })
 
 -- Service mode: one action, then back to normal.
-hl.bind(mod .. " + SHIFT + semicolon", hl.dsp.submap("service"))
+bind(mod .. " + SHIFT + semicolon", "Service mode, for one action", hl.dsp.submap("service"))
 hl.define_submap("service", "reset", function()
-	hl.bind("Escape", hl.dsp.reload_config())
-	hl.bind("BackSpace", function()
+	bind("Escape", "Reload config", hl.dsp.reload_config())
+	bind("BackSpace", "Close every other window here", function()
 		local current = hl.get_active_window()
 		if not current or not current.workspace then
 			return
@@ -146,44 +156,45 @@ hl.define_submap("service", "reset", function()
 			end
 		end
 	end)
-	for key, dir in pairs(directions) do
-		hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ into_or_create_group = dir }))
+	for _, d in ipairs(directions) do
+		local key, dir = d[1], d[2]
+		bind(mod .. " + SHIFT + " .. key, "Group with the window " .. dir, hl.dsp.window.move({ into_or_create_group = dir }))
 	end
 end)
 
 -- Desktop
-hl.bind(mod .. " + Q", sh(terminal))
-hl.bind(mod .. " + Return", sh(terminal))
-hl.bind(mod .. " + R", sh("vicinae toggle"))
-hl.bind(mod .. " + space", sh("vicinae toggle"))
-hl.bind(mod .. " + SHIFT + V", sh("vicinae deeplink vicinae://launch/clipboard/history"))
-hl.bind(mod .. " + SHIFT + space", sh("1password --quick-access"))
-hl.bind("CTRL + SHIFT + space", sh("1password --quick-access"))
-hl.bind(mod .. " + E", sh("dolphin"))
-hl.bind(mod .. " + C", hl.dsp.window.close())
-hl.bind(mod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
-hl.bind(mod .. " + CTRL + Q", sh("pidof hyprlock || hyprlock"))
-hl.bind(mod .. " + M", sh("~/.local/scripts/power-menu"))
-hl.bind(mod .. " + SHIFT + slash", sh("~/.local/scripts/keyboard-layout"))
-hl.bind("SHIFT + Print", sh('hyprshot -m output -o "$(xdg-user-dir PICTURES)/Screenshots"'))
-hl.bind("Print", sh('hyprshot -m region -o "$(xdg-user-dir PICTURES)/Screenshots"'))
-hl.bind(mod .. " + Print", sh('hyprshot -m region --raw | satty --filename - --copy-command wl-copy --output-filename "$(xdg-user-dir PICTURES)/Screenshots/%Y-%m-%d-%H%M%S_satty.png"'))
-hl.bind(mod .. " + SHIFT + C", sh("hyprpicker --autocopy"))
-hl.bind(mod .. " + ALT + K", sh("hyprctl switchxkblayout all next"))
+bind(mod .. " + Q", "Terminal", sh(terminal))
+bind(mod .. " + Return", "Terminal", sh(terminal))
+bind(mod .. " + R", "Launcher", sh("vicinae toggle"))
+bind(mod .. " + space", "Launcher", sh("vicinae toggle"))
+bind(mod .. " + SHIFT + V", "Clipboard history", sh("vicinae deeplink vicinae://launch/clipboard/history"))
+bind(mod .. " + SHIFT + space", "1Password quick access", sh("1password --quick-access"))
+bind("CTRL + SHIFT + space", "1Password quick access", sh("1password --quick-access"))
+bind(mod .. " + E", "File manager", sh("dolphin"))
+bind(mod .. " + C", "Close window", hl.dsp.window.close())
+bind(mod .. " + F", "Fullscreen", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
+bind(mod .. " + CTRL + Q", "Lock", sh("pidof hyprlock || hyprlock"))
+bind(mod .. " + M", "Power menu", sh("~/.local/scripts/power-menu"))
+bind(mod .. " + SHIFT + slash", "Cheat sheets", sh("~/.local/scripts/cheatsheet"))
+bind("SHIFT + Print", "Screenshot a monitor", sh('hyprshot -m output -o "$(xdg-user-dir PICTURES)/Screenshots"'))
+bind("Print", "Screenshot a region", sh('hyprshot -m region -o "$(xdg-user-dir PICTURES)/Screenshots"'))
+bind(mod .. " + Print", "Screenshot a region and annotate it", sh('hyprshot -m region --raw | satty --filename - --copy-command wl-copy --output-filename "$(xdg-user-dir PICTURES)/Screenshots/%Y-%m-%d-%H%M%S_satty.png"'))
+bind(mod .. " + SHIFT + C", "Pick a colour", sh("hyprpicker --autocopy"))
+bind(mod .. " + ALT + K", "Switch keyboard language", sh("hyprctl switchxkblayout all next"))
 
 -- Media
 local held = { locked = true, repeating = true }
-hl.bind("XF86AudioRaiseVolume", sh("swayosd-client --output-volume raise"), held)
-hl.bind("XF86AudioLowerVolume", sh("swayosd-client --output-volume lower"), held)
-hl.bind("XF86AudioMute", sh("swayosd-client --output-volume mute-toggle"), { locked = true })
-hl.bind("XF86AudioPlay", sh("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioNext", sh("playerctl next"), { locked = true })
-hl.bind("XF86AudioPrev", sh("playerctl previous"), { locked = true })
+bind("XF86AudioRaiseVolume", "Volume up", sh("swayosd-client --output-volume raise"), held)
+bind("XF86AudioLowerVolume", "Volume down", sh("swayosd-client --output-volume lower"), held)
+bind("XF86AudioMute", "Mute", sh("swayosd-client --output-volume mute-toggle"), { locked = true })
+bind("XF86AudioPlay", "Play or pause", sh("playerctl play-pause"), { locked = true })
+bind("XF86AudioNext", "Next track", sh("playerctl next"), { locked = true })
+bind("XF86AudioPrev", "Previous track", sh("playerctl previous"), { locked = true })
 
 -- Chat lives on the secondary monitor; everything else opens where you are.
 hl.window_rule({ match = { class = "^(io\\.element\\.Element|[Ee]lement)$" }, workspace = "8" })
 
-hl.window_rule({ match = { class = "^keyboard-layout$" }, float = true, center = true })
+hl.window_rule({ match = { class = "^cheatsheet$" }, float = true, center = true })
 hl.window_rule({ match = { float = true }, border_color = "rgb({{ trimPrefix "#" $p.base09 }})" })
 hl.window_rule({ match = { class = ".*" }, suppress_event = "maximize" })
 hl.window_rule({

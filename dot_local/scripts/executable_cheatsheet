@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Pick a cheat sheet, or open one by name: cheatsheet [keyboard|hyprland|<file stem>]
+# Any image or text file in ~/.local/share/cheatsheets is a sheet named after its stem.
+set -euo pipefail
+
+app_id=cheatsheet
+sheets=~/.local/share/cheatsheets
+
+pkill -f -- "--wayland-app-id=$app_id" && exit 0
+
+fail() {
+	notify-send "Cheat sheet" "$1"
+	exit 1
+}
+
+menu() {
+	vicinae dmenu --navigation-title "$1" --placeholder "$1" --no-section
+}
+
+show_image() {
+	exec mpv --no-config --really-quiet --no-osc --no-border --image-display-duration=inf \
+		--autofit=90%x90% "--wayland-app-id=$app_id" "$1"
+}
+
+# Redraws the image when the keymap is newer.
+keyboard() {
+	local keymap=~/dev/personal/qmk-firmware/keyboards/cantor/keymaps/ArthurJordao
+	local image source
+	image="$(xdg-user-dir PICTURES)/cantor-layout.png"
+
+	for source in keymap.json config.h rules.mk draw_layout.py; do
+		if [[ "$keymap/$source" -nt "$image" ]]; then
+			"$keymap/draw_layout.py" -o "$image" || notify-send "Cheat sheet" "Could not redraw the keyboard layout."
+			break
+		fi
+	done
+
+	[[ -f "$image" ]] || fail "No image at $image"
+	show_image "$image"
+}
+
+# Read from the running compositor. Binds sharing a description become one line.
+hyprland_binds() {
+	hyprctl binds -j | jq -r '
+		def mods: . as $m | [[64, "Super"], [4, "Ctrl"], [8, "Alt"], [1, "Shift"]]
+			| map(select(($m / .[0] | floor) % 2 == 1) | .[1]);
+		def name: {
+			slash: "/", comma: ",", minus: "-", equal: "=", semicolon: ";", space: "Space",
+			left: "Left", right: "Right", up: "Up", down: "Down",
+			"mouse:272": "Left drag", "mouse:273": "Right drag",
+			mouse_up: "Scroll up", mouse_down: "Scroll down"
+		}[.] // ltrimstr("XF86Audio");
+		[.[] | select(.has_description)] | to_entries
+		| group_by([.value.submap, .value.modmask, .value.description])
+		| sort_by(.[0].key)[]
+		| .[0].value as $b
+		| (if $b.submap == "" then "" else "[\($b.submap)] " end)
+			+ (($b.modmask | mods) + [map(.value.key | name) | if length > 2 then "\(first)…\(last)" else join(" or ") end] | join(" + "))
+			+ "  —  " + $b.description'
+}
+
+open_file() {
+	case "$(file --brief --mime-type --dereference -- "$1")" in
+	image/*) show_image "$1" ;;
+	text/*) menu "${1##*/}" <"$1" >/dev/null || true ;;
+	*) fail "$1 is neither an image nor text" ;;
+	esac
+}
+
+shopt -s nullglob
+files=("$sheets"/*)
+
+choice=${1:-}
+if [[ -z "$choice" ]]; then
+	choice=$({
+		printf '%s\n' "Keyboard layout" "Hyprland binds"
+		for f in "${files[@]}"; do
+			f=${f##*/}
+			printf '%s\n' "${f%.*}"
+		done
+	} | menu "Cheat sheets") || exit 0
+fi
+
+case "$choice" in
+"") ;;
+keyboard | "Keyboard layout") keyboard ;;
+hyprland | "Hyprland binds") hyprland_binds | menu "Hyprland binds" >/dev/null || true ;;
+*)
+	for f in "${files[@]}"; do
+		name=${f##*/}
+		[[ "${name%.*}" == "$choice" ]] && open_file "$f" && exit 0
+	done
+	fail "No sheet called $choice"
+	;;
+esac

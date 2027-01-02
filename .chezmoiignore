@@ -82,7 +82,9 @@ Pictures/**
 {{ if not (has "hyprland" $roles) }}
 .config/hypr
 .config/hypr/**
-.local/scripts/keyboard-layout
+.local/scripts/cheatsheet
+.local/share/cheatsheets
+.local/share/cheatsheets/**
 .local/scripts/power-menu
 .config/waybar
 .config/waybar/**
